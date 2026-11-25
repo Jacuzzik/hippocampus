@@ -59,16 +59,21 @@ export function short(n: number): string {
   return String(n);
 }
 
-const COLUMNS = ["todo", "doing", "blocked", "done"] as const;
+const COLUMNS = [
+  { id: "todo", label: "Todo" },
+  { id: "doing", label: "Doing" },
+  { id: "blocked", label: "Blocked" },
+  { id: "done", label: "Done" },
+] as const;
 
 export function taskTiles(tasks: TaskRow[]): Tile[] {
   const waiting = tasks.filter((task) => task.waiting).length;
   return [
     ...COLUMNS.map((column) => ({
-      label: column.charAt(0).toUpperCase() + column.slice(1),
-      value: String(tasks.filter((task) => task.status === column).length),
+      label: column.label,
+      value: String(tasks.filter((task) => task.status === column.id).length),
       share: fraction(
-        tasks.filter((task) => task.status === column).length,
+        tasks.filter((task) => task.status === column.id).length,
         tasks.length,
       ),
     })),

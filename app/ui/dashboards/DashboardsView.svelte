@@ -4,6 +4,7 @@
   // Numbers are read when a dashboard opens and when Refresh is pressed, never on a timer.
   // Locked (Settings > Dashboards) makes the tiles read-only: no click, no typing, no keyboard focus.
   import { invoke } from "@tauri-apps/api/core";
+  import { t, tf } from "../i18n/index.svelte.ts";
   import { SvelteMap } from "svelte/reactivity";
   import ErrorRow from "../controls/ErrorRow.svelte";
   import Loading from "../controls/Loading.svelte";
@@ -596,8 +597,31 @@
   // These keep their own layout; every other board fits the window: one row of numbers, panels below.
   const fit = $derived(!["calendar", "system", "phone"].includes(current));
   const title = $derived(
-    items.find((item) => item.id === current)?.label ?? "",
+    t(items.find((item) => item.id === current)?.label ?? ""),
   );
+  function tileNote(note: string): string {
+    let match = note.match(/^On (\d+) notes\.$/);
+    if (match) return tf("On {n} notes.", { n: match[1] ?? "" });
+    match = note.match(/^(\d+)% of today\.$/);
+    if (match) return tf("{percent}% of today.", { percent: match[1] ?? "" });
+    match = note.match(/^(\d+) are drafts\.$/);
+    if (match) return tf("{count} are drafts.", { count: match[1] ?? "" });
+    match = note.match(/^Of the newest (\d+)\.$/);
+    if (match) return tf("Of the newest {count}.", { count: match[1] ?? "" });
+    match = note.match(/^(.+) on (.+)\.$/);
+    if (match)
+      return tf("{name} on {branch}.", {
+        name: match[1] ?? "",
+        branch: match[2] ?? "",
+      });
+    match = note.match(/^(\d+) of (\d+)$/);
+    if (match)
+      return tf("{top} of {total}", {
+        top: match[1] ?? "",
+        total: match[2] ?? "",
+      });
+    return t(note);
+  }
 </script>
 
 <!-- In the window's grid, not over it: the rail stays on the left and the agent cards on the right.
@@ -606,52 +630,52 @@
 <div
   class="view"
   role="region"
-  aria-label="Dashboards"
+  aria-label={t("Dashboards")}
   tabindex="-1"
   onkeydown={onKey}
 >
   <header>
-    <h2>Dashboards</h2>
+    <h2>{t("Dashboards")}</h2>
     <button
       type="button"
       class="lock"
       class:on={prefs.dashboardsLocked}
       aria-label={prefs.dashboardsLocked
-        ? "Dashboards are locked. Open the lock setting"
-        : "Dashboards are unlocked. Open the lock setting"}
+        ? t("Dashboards are locked. Open the lock setting")
+        : t("Dashboards are unlocked. Open the lock setting")}
       onclick={onsettings}
-      >{prefs.dashboardsLocked ? "Locked" : "Unlocked"}</button
+      >{prefs.dashboardsLocked ? t("Locked") : t("Unlocked")}</button
     >
-    <span class="read" role="status">{readAt ? `Read at ${readAt}` : ""}</span>
+    <span class="read" role="status">{readAt ? tf("Read at {time}", { time: readAt }) : ""}</span>
     <button
       type="button"
       onclick={() => {
         refreshed++;
         void load();
-      }}>Refresh</button
+      }}>{t("Refresh")}</button
     >
     <button
       type="button"
       class="close"
-      aria-label="Close dashboards"
+      aria-label={t("Close dashboards")}
       onclick={onclose}>×</button
     >
   </header>
   <div class="body">
     <!-- Icons pick the dashboard. The graph is the main one: choosing it goes back to the normal layout. -->
-    <nav class="icons" aria-label="Dashboards">
+    <nav class="icons" aria-label={t("Dashboards")}>
       <button
         type="button"
         class="icon-btn"
-        aria-label="Graph"
-        data-tip="Graph"
+        aria-label={t("Graph")}
+        data-tip={t("Graph")}
         onclick={onclose}
       >
         <DashIcon name="graph" />
       </button>
       {#each items as item, i (item.id)}
         {#if item.id.startsWith("app:") && !items[i - 1]?.id.startsWith("app:")}
-          <span class="divider" role="separator" aria-label="Connected apps"
+          <span class="divider" role="separator" aria-label={t("Connected apps")}
           ></span>
         {/if}
         {#if item.id.startsWith("app:")}
@@ -712,14 +736,14 @@
           }}
         >
           <label
-            >Repository <input
-              aria-label="GitHub repository"
+            >{t("Repository")} <input
+              aria-label={t("GitHub repository")}
               placeholder="owner/name"
               bind:value={repoDraft}
             /></label
           >
           <Button disabled={!repoDraft.trim()} onclick={chooseGithubRepo}
-            >Load repository</Button
+            >{t("Load repository")}</Button
           >
         </form>
       {/if}
@@ -739,10 +763,9 @@
         <!-- The empty board says what to do in the middle of the space it will fill. -->
         <div class="empty" role="status">
           <p>
-            No app is connected yet. Connect one in Settings, Dashboards, and
-            its numbers show here, every app on one board.
+            {t("No app is connected yet. Connect one in Settings, Dashboards, and its numbers show here, every app on one board.")}
           </p>
-          <Button variant="primary" onclick={onsettings}>Open Settings</Button>
+          <Button variant="primary" onclick={onsettings}>{t("Open Settings")}</Button>
         </div>
       {:else if error}
         <ErrorRow message={error} onretry={() => void load()} />
@@ -762,19 +785,19 @@
                 ? `span ${spanLast(tiles.length)}`
                 : null}
             >
-              <span class="label">{tile.label}</span>
+              <span class="label">{t(tile.label)}</span>
               <div class="figure">
-                <b>{tile.value}</b>
+                <b>{t(tile.value)}</b>
                 {#if tile.share !== undefined}
                   <span
                     class="bar"
                     role="img"
-                    aria-label={`${Math.round(tile.share * 100)}% of the whole`}
+                    aria-label={tf("{percent}% of the whole", { percent: Math.round(tile.share * 100) })}
                     ><span style:width={`${tile.share * 100}%`}></span></span
                   >
                 {/if}
               </div>
-              {#if tile.note}<span class="note">{tile.note}</span>{/if}
+              {#if tile.note}<span class="note">{tileNote(tile.note)}</span>{/if}
             </li>
           {/each}
         </ul>
