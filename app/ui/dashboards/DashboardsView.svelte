@@ -694,9 +694,9 @@
             type="button"
             class="icon-btn"
             class:on={current === item.id}
-            aria-label={item.label}
+            aria-label={t(item.label)}
             aria-pressed={current === item.id}
-            data-tip={item.label}
+            data-tip={t(item.label)}
             onclick={() => (current = item.id)}
           >
             <DashIcon name={item.id} />
@@ -720,7 +720,7 @@
             <Button
               variant="primary"
               disabled={acting}
-              onclick={() => runAction(action)}>{action.label}</Button
+              onclick={() => runAction(action)}>{t(action.label)}</Button
             >
           {/each}
           {#if actionNote}<span class="note" role="status">{actionNote}</span

@@ -1,6 +1,7 @@
 <script lang="ts">
   // One chart or breakdown above a dashboard's tiles. Colours and spacing come from the design tokens.
   import TrendChart from "./TrendChart.svelte";
+  import { t, tf } from "../i18n/index.svelte.ts";
   import type { Panel } from "./model.ts";
 
   // fill: the panel takes the height its board gives it, and a long list scrolls inside it.
@@ -13,6 +14,33 @@
   const heatMax = $derived(
     panel.kind === "heat" ? Math.max(1, ...panel.values) : 1,
   );
+  function noteText(note: string): string {
+    const patterns: [RegExp, string, string][] = [
+      [/^(\d+) numbers$/, "{count} numbers", "count"],
+      [/^(\d+) of (\d+) set up here$/, "{count} of {total} set up here", "count"],
+      [/^(\d+) found in project folders or tagged project\.$/, "{count} found in project folders or tagged project.", "count"],
+      [/^(\d+) notes changed in 7 days\.$/, "{count} notes changed in 7 days.", "count"],
+      [/^(\d+) links between them\.$/, "{count} links between them.", "count"],
+      [/^(\d+) events read\.$/, "{count} events read.", "count"],
+      [/^In the last (\d+) days\.$/, "In the last {days} days.", "days"],
+      [/^(\d+), newest push first\.$/, "{count}, newest push first.", "count"],
+    ];
+    for (const [pattern, phrase, name] of patterns) {
+      const match = note.match(pattern);
+      if (match) {
+        if (name === "count" && phrase.includes("{total}"))
+          return tf(phrase, { count: match[1] ?? "", total: match[2] ?? "" });
+        return tf(phrase, { [name]: match[1] ?? "" });
+      }
+    }
+    let match = note.match(/^Last (\d+) days · (.+) this month$/);
+    if (match) return tf("Last {days} days · {amount} this month", { days: match[1] ?? "", amount: match[2] ?? "" });
+    match = note.match(/^Commits in the last (\d+) days, from each agent's folder\.$/);
+    if (match) return tf("Commits in the last {days} days, from each agent's folder.", { days: match[1] ?? "" });
+    match = note.match(/^Written (.+)$/);
+    if (match) return tf("Written {time}", { time: match[1] ?? "" });
+    return t(note);
+  }
 </script>
 
 <div
@@ -22,8 +50,8 @@
   class:grid={panel.kind === "list" && panel.grid}
 >
   <div class="head">
-    <span class="label">{panel.title}</span>
-    <span class="note">{panel.note}</span>
+    <span class="label">{t(panel.title)}</span>
+    <span class="note">{noteText(panel.note)}</span>
   </div>
 
   {#if panel.kind === "trend"}
@@ -31,7 +59,7 @@
       <TrendChart
         values={panel.values}
         labels={panel.labels}
-        label={panel.title}
+        label={t(panel.title)}
         width={fill ? boxW : 0}
         height={fill ? boxH : 0}
       />
@@ -44,7 +72,7 @@
           <span
             class="track"
             role="img"
-            aria-label={`${Math.round(row.share * 100)}% of the whole`}
+            aria-label={tf("{percent}% of the whole", { percent: Math.round(row.share * 100) })}
           >
             <span style:width={`${row.share * 100}%`}></span>
           </span>
@@ -59,7 +87,7 @@
           <svg
             viewBox="0 0 100 100"
             role="img"
-            aria-label={`${ring.label} ${Math.round(ring.percent)} percent`}
+            aria-label={tf("{label} {percent} percent", { label: t(ring.label), percent: Math.round(ring.percent) })}
           >
             <circle cx="50" cy="50" r={RING + 6} class="ring-track" />
             <circle
@@ -74,7 +102,7 @@
               >{Math.round(ring.percent)}%</text
             >
           </svg>
-          <span class="name">{ring.label}</span>
+          <span class="name">{t(ring.label)}</span>
         </li>
       {/each}
     </ul>
@@ -97,26 +125,26 @@
         {/each}
       </ul>
     {:else}
-      <p class="text muted">{panel.empty ?? "Nothing here yet."}</p>
+      <p class="text muted">{t(panel.empty ?? "Nothing here yet.")}</p>
     {/if}
   {:else}
-    <div class="heat" role="img" aria-label="Events per day over 13 weeks">
+    <div class="heat" role="img" aria-label={t("Events per day over 13 weeks")}>
       {#each panel.values as value, i (i)}
         <span
           class="cell"
           style:--v={`${Math.max(12, Math.round((value / heatMax) * 100))}%`}
-          title={`${value} event${value === 1 ? "" : "s"}`}
+          title={tf(value === 1 ? "{count} event" : "{count} events", { count: value })}
         ></span>
       {/each}
     </div>
     <div class="legend">
-      <span>Fewer</span>
+      <span>{t("Fewer")}</span>
       <span class="swatches">
         <i style:--v="12%"></i><i style:--v="40%"></i><i style:--v="70%"></i><i
           style:--v="100%"
         ></i>
       </span>
-      <span>More</span>
+      <span>{t("More")}</span>
     </div>
   {/if}
 </div>

@@ -5,6 +5,7 @@
   // all through adb (core/phone.py control). "Own window" opens scrcpy's window. Each click is the approval.
   // Agents use the same phones with adb; their start-up inbox lists them.
   import { invoke } from "@tauri-apps/api/core";
+  import { t, tf } from "../i18n/index.svelte.ts";
   import { onMount } from "svelte";
   import EmptyState from "../controls/EmptyState.svelte";
   import ErrorRow from "../controls/ErrorRow.svelte";
@@ -200,29 +201,29 @@
   }
 
   const STATES: Record<string, string> = {
-    device: "Ready",
-    unauthorized: "Accept the USB debugging prompt on the phone",
-    offline: "Offline",
+    device: t("Ready"),
+    unauthorized: t("Accept the USB debugging prompt on the phone"),
+    offline: t("Offline"),
   };
 </script>
 
 {#if error}
   <ErrorRow message={error} onretry={read} />
 {:else if phone === null}
-  <Loading what="phones" />
+  <Loading what={t("phones")} />
 {:else}
   <p class="tools">
     adb: <b>{phone.adb ? "installed" : "not installed"}</b> · scrcpy:
     <b>{phone.scrcpy ? "installed" : "not installed"}</b> · agents can use every
     ready phone with adb
-    <button type="button" class="small" onclick={read}>Look again</button>
+    <button type="button" class="small" onclick={read}>{t("Look again")}</button>
   </p>
   {#if phone.error}<p class="error" role="alert">{phone.error}</p>{/if}
   {#if actionError}<p class="error" role="alert">{actionError}</p>{/if}
   {#if phone.adb && !phone.error && phone.devices.length === 0}
     <EmptyState
-      title="No phone is connected"
-      text="Plug an Android phone in by USB and turn on USB debugging in its developer options, then press Look again."
+      title={t("No phone is connected")}
+      text={t("Plug an Android phone in by USB and turn on USB debugging in its developer options, then press Look again.")}
     />
   {/if}
   <ul class="devices">
@@ -245,7 +246,7 @@
           {#if shown}
             <canvas
               use:live={shown}
-              aria-label="Screen of {device.model || device.serial}"
+              aria-label={tf("Screen of {device}", { device: device.model || device.serial })}
               width="360"
               height="780"
               onpointerdown={down}
@@ -254,38 +255,38 @@
           {:else}
             <span class="off">
               {ready
-                ? "Press Show here to see the screen live."
+                ? t("Press Show here to see the screen live.")
                 : (STATES[device.state] ?? device.state)}
             </span>
           {/if}
         </div>
         {#if shown}
-          <div class="keys" role="group" aria-label="Phone buttons">
+          <div class="keys" role="group" aria-label={t("Phone buttons")}>
             <button
               type="button"
               onclick={() =>
                 control(device.serial, { kind: "key", key: "back" })}
-              >Back</button
+              >{t("Back")}</button
             >
             <button
               type="button"
               onclick={() =>
                 control(device.serial, { kind: "key", key: "home" })}
-              >Home</button
+              >{t("Home")}</button
             >
             <button
               type="button"
               onclick={() =>
                 control(device.serial, { kind: "key", key: "recents" })}
-              >Recent apps</button
+              >{t("Recent apps")}</button
             >
           </div>
           <form class="type" onsubmit={(event) => send(event, device.serial)}>
             <input
               type="text"
               maxlength="500"
-              aria-label="Type on {device.model || device.serial}"
-              placeholder="Type on the phone, then press Enter"
+              aria-label={tf("Type on {device}", { device: device.model || device.serial })}
+              placeholder={t("Type on the phone, then press Enter")}
               bind:value={typed[device.serial]}
             />
           </form>
@@ -297,7 +298,7 @@
               class="primary"
               disabled={!phone.scrcpy || !ready || busy === device.serial}
               onclick={() => act("phone_view", device.serial)}
-              >{busy === device.serial ? "Starting…" : "Show here"}</button
+              >{busy === device.serial ? t("Starting…") : t("Show here")}</button
             >
           {/if}
           {#if !phone.mirroring.includes(device.serial)}
@@ -305,7 +306,7 @@
               type="button"
               disabled={!phone.scrcpy || !ready || busy === device.serial}
               onclick={() => act("phone_mirror", device.serial)}
-              >Own window</button
+              >{t("Own window")}</button
             >
           {/if}
           {#if live_}
@@ -313,7 +314,7 @@
               type="button"
               disabled={busy === device.serial}
               onclick={() => act("phone_stop", device.serial)}
-              >Stop mirroring</button
+              >{t("Stop mirroring")}</button
             >
           {/if}
         </div>

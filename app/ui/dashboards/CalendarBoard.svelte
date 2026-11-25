@@ -5,6 +5,7 @@
   // or a cross. Everything sits inside the board, so the dashboard lock covers every control here.
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
+  import { t, tf } from "../i18n/index.svelte.ts";
   import Button from "../controls/Button.svelte";
   import Dialog from "../controls/Dialog.svelte";
   import Dropdown from "../controls/Dropdown.svelte";
@@ -24,7 +25,7 @@
   } from "./model.ts";
 
   const MAIN = "hippoherman";
-  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(t);
 
   let view = $state<CalendarShape | null>(null);
   let error = $state<string | null>(null);
@@ -159,7 +160,7 @@
   const agents = $derived(
     (view?.agents?.length ? view.agents : [MAIN]).map((id) => ({
       value: id,
-      label: id === MAIN ? "Hippoherman (main agent)" : id,
+      label: id === MAIN ? t("Hippoherman (main agent)") : id,
     })),
   );
 
@@ -178,7 +179,7 @@
   });
   const todayCount = $derived(view ? on(view.today).length : 0);
   const when = (event: CalendarEvent): string =>
-    `${longDate(event.date, { weekday: "short", day: "numeric", month: "short" })} · ${event.time || "All day"}`;
+    `${longDate(event.date, { weekday: "short", day: "numeric", month: "short" })} · ${event.time || t("All day")}`;
 </script>
 
 {#snippet icon(status: EventStatus)}
@@ -215,20 +216,20 @@
 {#if error && !view}
   <ErrorRow message={error} onretry={() => load(view?.month)} />
 {:else if view === null}
-  <Loading what="the calendar" />
+  <Loading what={t("the calendar")} />
 {:else}
   <div class="top">
-    <section class="upcoming" aria-label="Upcoming">
+    <section class="upcoming" aria-label={t("Upcoming")}>
       <div class="today-tile">
         <b>{longDate(view.today, { month: "short", day: "numeric" })}</b>
         <span>
           {longDate(view.today, { weekday: "long" })}<br />
           {todayCount}
-          {todayCount === 1 ? "event" : "events"} today
+          {todayCount === 1 ? tf("{count} event today", { count: todayCount }) : tf("{count} events today", { count: todayCount })}
         </span>
       </div>
       <div class="next">
-        <h3>Upcoming</h3>
+        <h3>{t("Upcoming")}</h3>
         {#each view.upcoming ?? [] as event (event.id)}
           <button
             type="button"
@@ -238,43 +239,43 @@
             <span class="text">
               <span class="name">{event.title}</span>
               <span class="meta"
-                >{when(event)} · {STATUS_TEXT[statusOf(event)]}</span
+                >{when(event)} · {t(STATUS_TEXT[statusOf(event)])}</span
               >
             </span>
           </button>
         {:else}
           <p class="quiet">
-            Nothing coming up. Add an event and its agent gets it at that time.
+            {t("Nothing coming up. Add an event and its agent gets it at that time.")}
           </p>
         {/each}
       </div>
     </section>
 
-    <form class="add" onsubmit={add} aria-label="New event">
+    <form class="add" onsubmit={add} aria-label={t("New event")}>
       <label class="wide"
-        >Event <input
+        >{t("Event")} <input
           type="text"
           maxlength="120"
-          placeholder="Send the weekly report to the team"
+          placeholder={t("Send the weekly report to the team")}
           bind:value={title}
         /></label
       >
-      <label>Date <input type="date" bind:value={day} required /></label>
-      <label>Time <input type="time" bind:value={time} /></label>
+      <label>{t("Date")} <input type="date" bind:value={day} required /></label>
+      <label>{t("Time")} <input type="time" bind:value={time} /></label>
       <div class="agent">
-        <span>Agent</span>
-        <Dropdown label="Agent" options={agents} bind:value={agent} />
+        <span>{t("Agent")}</span>
+        <Dropdown label={t("Agent")} options={agents} bind:value={agent} />
       </div>
       <label class="wide"
-        >Details <input
+        >{t("Details")} <input
           type="text"
           maxlength="1000"
-          placeholder="Anything the agent needs to know (optional)"
+          placeholder={t("Anything the agent needs to know (optional)")}
           bind:value={note}
         /></label
       >
       <Button type="submit" variant="primary" disabled={!title.trim() || !day}
-        >Add event</Button
+        >{t("Add event")}</Button
       >
       <p class="hint">
         At this time the agent gets it, reminds you or does the work, and the
@@ -290,23 +291,23 @@
     <button
       type="button"
       class="nav"
-      aria-label={mode === "week" ? "Previous week" : "Previous month"}
+      aria-label={t(mode === "week" ? "Previous week" : "Previous month")}
       onclick={() => go(-1)}>‹</button
     >
     <button
       type="button"
       class="nav"
-      aria-label={mode === "week" ? "Next week" : "Next month"}
+      aria-label={t(mode === "week" ? "Next week" : "Next month")}
       onclick={() => go(1)}>›</button
     >
     <span class="grow"></span>
-    <button type="button" class="pill" onclick={goToday}>Today</button>
-    <div class="switch" role="group" aria-label="Calendar view">
+    <button type="button" class="pill" onclick={goToday}>{t("Today")}</button>
+    <div class="switch" role="group" aria-label={t("Calendar view")}>
       <button
         type="button"
         class="pill"
         aria-pressed={mode === "week"}
-        onclick={() => (mode = "week")}>Week</button
+        onclick={() => (mode = "week")}>{t("Week")}</button
       >
       <button
         type="button"
@@ -315,7 +316,7 @@
         onclick={() => {
           mode = "month";
           ensure();
-        }}>Month</button
+        }}>{t("Month")}</button
       >
     </div>
   </div>
@@ -336,11 +337,11 @@
         {/each}
       </div>
       <div class="row allday">
-        <span class="gutter">All day</span>
+        <span class="gutter">{t("All day")}</span>
         {#each week as date (date)}
-          <div class="slot" role="group" aria-label={`All day ${date}`}>
+      <div class="slot" role="group" aria-label={tf("All day {date}", { date })}>
             {#each jobsOn(date) as job (job)}
-              <span class="job" title="A scheduled job runs on this day"
+              <span class="job" title={t("A scheduled job runs on this day")}
                 >{job}</span
               >
             {/each}
@@ -382,7 +383,7 @@
                   style:top={`calc(${minutesOf(event.time) / 60} * var(--hour) + 2px)`}
                   style:left={`calc(${(at.lane / at.of) * 100}% + 2px)`}
                   style:width={`calc(${100 / at.of}% - 4px)`}
-                  aria-label={`${event.time} ${event.title}, ${STATUS_TEXT[statusOf(event)]}`}
+                  aria-label={tf("{time} {title}, {status}", { time: event.time, title: event.title, status: t(STATUS_TEXT[statusOf(event)]) })}
                   onclick={() => (openId = event.id)}
                 >
                   <span class="cardtop"
@@ -423,7 +424,7 @@
           >
             <span class="number">{cell.day}</span>
             {#each cell.jobs as job (job)}
-              <span class="job" title="A scheduled job runs on this day"
+      <span class="job" title={t("A scheduled job runs on this day")}
                 >{job}</span
               >
             {/each}
@@ -449,49 +450,49 @@
   <Dialog
     title={opened.title}
     onclose={() => (openId = null)}
-    closeLabel="Close"
+    closeLabel={t("Close")}
     width="min(440px, 90vw)"
   >
     <div class="detail">
       <p class="state {statusOf(opened)}">
         {@render icon(statusOf(opened))}
-        <b>{STATUS_TEXT[statusOf(opened)]}</b>
+        <b>{t(STATUS_TEXT[statusOf(opened)])}</b>
       </p>
       <dl>
-        <dt>When</dt>
+        <dt>{t("When")}</dt>
         <dd>{when(opened)}</dd>
-        <dt>Agent</dt>
+        <dt>{t("Agent")}</dt>
         <dd>
           {opened.agent === MAIN || !opened.agent
-            ? "Hippoherman (main agent)"
+            ? t("Hippoherman (main agent)")
             : opened.agent}
         </dd>
-        {#if opened.note}<dt>Details</dt>
+        {#if opened.note}<dt>{t("Details")}</dt>
           <dd>{opened.note}</dd>{/if}
-        {#if opened.result}<dt>Answer</dt>
+        {#if opened.result}<dt>{t("Answer")}</dt>
           <dd>{opened.result}</dd>{/if}
       </dl>
       <div class="actions">
         {#if statusOf(opened) !== "done"}
           <Button size="sm" onclick={() => mark(opened.id, "done")}
-            >Mark completed</Button
+            >{t("Mark completed")}</Button
           >
         {/if}
         {#if statusOf(opened) !== "failed"}
           <Button size="sm" onclick={() => mark(opened.id, "failed")}
-            >Mark not completed</Button
+            >{t("Mark not completed")}</Button
           >
         {/if}
         {#if statusOf(opened) !== "scheduled"}
           <Button size="sm" onclick={() => mark(opened.id, "scheduled")}
-            >Send again</Button
+            >{t("Send again")}</Button
           >
         {/if}
         <Button
           size="sm"
           variant="danger"
-          aria-label={`Remove ${opened.title}`}
-          onclick={() => remove(opened.id)}>Remove</Button
+          aria-label={t("Remove") + " " + opened.title}
+          onclick={() => remove(opened.id)}>{t("Remove")}</Button
         >
       </div>
       {#if formError}<p class="error" role="alert">{formError}</p>{/if}

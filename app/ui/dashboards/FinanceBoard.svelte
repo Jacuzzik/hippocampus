@@ -5,12 +5,17 @@
   // dashboard lock covers the form.
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
+  import { t, tf } from "../i18n/index.svelte.ts";
   import Button from "../controls/Button.svelte";
   import Dropdown from "../controls/Dropdown.svelte";
   import ErrorRow from "../controls/ErrorRow.svelte";
   import Loading from "../controls/Loading.svelte";
   import AnalyticPanel from "./AnalyticPanel.svelte";
   import { breakdown, dayLabels, type Panel } from "./model.ts";
+
+  const APPLE_HELP = 'Apple lets no other app read your account. Ask Apple for a copy of your data: on privacy.apple.com choose "Request a copy of your data" and tick "Apple Media Services information". Apple emails a link within a few days; add the .zip here.';
+  const PLAY_HELP = 'Google Takeout gives you your Play subscriptions, orders and purchases. Only "Google Play Store" is ticked by the link below; it is ready in minutes. Add the .zip here.';
+  const SUBSCRIPTION_HELP = 'The ones found in your receipts and added files are filled in for you, marked "found for you"; add any others here. Cancel opens the store\'s own page, where you sign in and make the change; then mark it here.';
 
   type Plan = {
     name: string;
@@ -233,7 +238,7 @@
       binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     await mailCall("purchases_import", { name: file.name, data: btoa(binary) });
     if (!mailError) {
-      mailNote = `Read ${file.name}.`;
+      mailNote = tf("Read {name}.", { name: file.name });
       showSources = false;
     }
   }
@@ -254,10 +259,13 @@
       {
         kind: "list",
         title: "Subscriptions found",
-        note: `${f.subscriptions.filter((s) => s.status === "active").length} active of ${f.subscriptions.length}`,
+        note: tf("{active} active of {total}", {
+          active: f.subscriptions.filter((s) => s.status === "active").length,
+          total: f.subscriptions.length,
+        }),
         rows: f.subscriptions.map((s) => ({
           title: s.name,
-          badge: `${storeName(s)} · ${s.status}`,
+          badge: `${storeName(s)} · ${t(s.status)}`,
           meta:
             s.price === null
               ? ""
@@ -265,7 +273,7 @@
           lines: [
             [
               s.renews
-                ? `${s.status === "active" ? "Renews" : "Ends"} ${s.renews}`
+                ? `${t(s.status === "active" ? "Renews" : "Ends")} ${s.renews}`
                 : s.last
                   ? `Last charged ${s.last}`
                   : "",
@@ -292,7 +300,7 @@
       {
         kind: "list",
         title: "Latest purchases",
-        note: `${f.purchases.length} found`,
+        note: tf("{count} found", { count: f.purchases.length }),
         rows: f.purchases.map(foundRow),
         empty: "No purchase receipt found.",
       },
@@ -309,7 +317,7 @@
       {
         kind: "list",
         title: "Refunds",
-        note: `${f.refunds.length} found`,
+        note: tf("{count} found", { count: f.refunds.length }),
         rows: f.refunds.map(foundRow),
         empty: "No refund found.",
       },
@@ -341,8 +349,8 @@
     void saveSubs([...own().map(plain), ...fresh]).then(() => {
       if (!subError)
         mailNote = fresh.length
-          ? `Added ${fresh.length} to your subscriptions.`
-          : "They are all in your subscriptions already.";
+          ? tf("Added {count} to your subscriptions.", { count: fresh.length })
+          : t("They are all in your subscriptions already.");
     });
   }
 
@@ -380,7 +388,7 @@
         },
       });
       draft = found.plans.plans.map((plan) => ({ ...plan }));
-      saved = "Saved.";
+      saved = t("Saved.");
     } catch (cause) {
       formError = String(cause);
     }
@@ -582,7 +590,7 @@
     }).format(n);
 
   const providerOptions = $derived([
-    { value: "", label: "No token count" },
+    { value: "", label: t("No token count") },
     ...(found?.providers ?? []).map((p) => ({ value: p.id, label: p.name })),
   ]);
 
@@ -604,7 +612,7 @@
       {
         kind: "breakdown",
         title: "This month by plan",
-        note: `${money(report.total)} so far.`,
+        note: tf("{amount} so far.", { amount: money(report.total) }),
         rows: breakdown(
           report.rows.map((row) => [row.name, row.total] as [string, number]),
           money,
@@ -613,7 +621,7 @@
       {
         kind: "trend",
         title: "Pay-as-you-go cost per day",
-        note: `Last ${days} days, from your prices.`,
+        note: tf("Last {days} days, from your prices.", { days }),
         labels: dayLabels(days),
         values: report.daily,
       },
@@ -622,9 +630,9 @@
             {
               kind: "trend" as const,
               title: "Spent per month, from receipts",
-              note: `Last 12 months. Received: ${money(
+              note: tf("Last 12 months. Received: {amount}.", { amount: money(
                 report.history.reduce((n, m) => n + m.received, 0),
-              )}.`,
+              ) }),
               labels: report.history.map((m) => m.month.slice(2)),
               values: report.history.map((m) => m.spent),
             },
@@ -637,49 +645,49 @@
 {#if error}
   <ErrorRow message={error} onretry={read} />
 {:else if found === null}
-  <Loading what="your spend" />
+  <Loading what={t("your spend")} />
 {:else}
   {@const report = found.report}
   {@const live = report.subs.filter((s) => s.active)}
   {@const gone = report.subs.filter((s) => !s.active)}
-  <div class="tabs" role="tablist" aria-label="Money">
+  <div class="tabs" role="tablist" aria-label={t("Money")}>
     {#each TABS as item (item.id)}
       <button
         type="button"
         role="tab"
         aria-selected={tab === item.id}
         class:on={tab === item.id}
-        onclick={() => (tab = item.id)}>{item.label}</button
+        onclick={() => (tab = item.id)}>{t(item.label)}</button
       >
     {/each}
   </div>
   {#if tab === "overview"}
     <ul class="tiles">
       <li>
-        <span class="label">This month so far</span>
+        <span class="label">{t("This month so far")}</span>
         <b>{money(report.total)}</b>
-        <span class="note">Day {report.day} of {report.days_in_month}.</span>
+        <span class="note">{tf("Day {day} of {days}.", { day: report.day, days: report.days_in_month })}</span>
       </li>
       <li>
-        <span class="label">Expected for the month</span>
+        <span class="label">{t("Expected for the month")}</span>
         <b>{money(report.projected)}</b>
-        <span class="note">Plans, plus pay-as-you-go at this month's pace.</span
+        <span class="note">{t("Plans, plus pay-as-you-go at this month's pace.")}</span
         >
       </li>
       <li>
-        <span class="label">Plans</span>
+        <span class="label">{t("Plans")}</span>
         <b>{money(report.fixed)}</b>
-        <span class="note">Fixed monthly prices.</span>
+        <span class="note">{t("Fixed monthly prices.")}</span>
       </li>
       <li>
-        <span class="label">Subscriptions</span>
+        <span class="label">{t("Subscriptions")}</span>
         <b>{money(report.subs_monthly)}</b>
         <span class="note"
           >{report.subs.filter((s) => s.active).length} active, as a monthly amount.</span
         >
       </li>
       <li>
-        <span class="label">Wallets</span>
+        <span class="label">{t("Wallets")}</span>
         <b
           >{Object.entries(report.wallet_totals)
             .map(([code, n]) => inCurrency(n, code))
@@ -696,9 +704,9 @@
         >
       </li>
       <li>
-        <span class="label">Pay-as-you-go</span>
+        <span class="label">{t("Pay-as-you-go")}</span>
         <b>{money(report.metered)}</b>
-        <span class="note">Real tokens times your price per million.</span>
+        <span class="note">{t("Real tokens times your price per million.")}</span>
       </li>
     </ul>
 
@@ -713,23 +721,23 @@
       type="file"
       accept=".zip,.json,.csv"
       hidden
-      aria-label="Add a file"
+      aria-label={t("Add a file")}
       onchange={addFile}
     />
     {#if mail?.found}
       <div class="mailbar">
         {#if mail.connected}
-          <span class="note"
-            >Gmail <b>{mail.account}</b> · {mail.messages} receipts in {mail.read}
-            emails · scanned {mail.scanned_at
-              .slice(0, 16)
-              .replace("T", " ")}</span
-          >
+          <span class="note">{tf("Gmail {account} · {count} receipts in {emails} emails · scanned {time}", {
+            account: mail.account,
+            count: mail.messages,
+            emails: mail.read,
+            time: mail.scanned_at.slice(0, 16).replace("T", " "),
+          })}</span>
           <Button
             size="sm"
             disabled={mailBusy}
             onclick={() => mailCall("mail_scan")}
-            >{mailBusy ? "Scanning…" : "Scan again"}</Button
+            >{mailBusy ? t("Scanning…") : t("Scan again")}</Button
           >
         {/if}
         {#each mail.files as file (file.name)}
@@ -737,7 +745,7 @@
             >{file.name} · {file.events}
             <button
               type="button"
-              aria-label={`Remove ${file.name}`}
+              aria-label={tf("Remove {name}", { name: file.name })}
               disabled={mailBusy}
               onclick={() => mailCall("purchases_remove", { name: file.name })}
               >×</button
@@ -745,19 +753,19 @@
           >
         {/each}
         <Button size="sm" onclick={() => (showSources = !showSources)}
-          >{showSources ? "Show what was found" : "Add a source"}</Button
+          >{showSources ? t("Show what was found") : t("Add a source")}</Button
         >
         <Button
           size="sm"
           disabled={mailBusy || !mail.found.subscriptions.length}
-          onclick={keepFound}>Add found subscriptions to my list</Button
+          onclick={keepFound}>{t("Add found subscriptions to my list")}</Button
         >
         {#if mail.connected}
           <Button
             size="sm"
             variant="ghost"
             disabled={mailBusy}
-            onclick={() => mailCall("mail_disconnect")}>Disconnect Gmail</Button
+            onclick={() => mailCall("mail_disconnect")}>{t("Disconnect Gmail")}</Button
           >
         {/if}
         {#if mailNote}<span class="note" role="status">{mailNote}</span>{/if}
@@ -772,18 +780,14 @@
       </div>
     {:else}
       <div class="pane">
-        <p class="hint lead">
-          Find every subscription, purchase and sale from the places that know
-          about them. Use one or all of these; what they find is put together
-          below. Everything is read on this computer and nothing is changed.
-        </p>
+        <p class="hint lead">{t("Find every subscription, purchase and sale from the places that know about them. Use one or all of these; what they find is put together below. Everything is read on this computer and nothing is changed.")}</p>
         <div class="sources">
           <form
             class="plans connect source"
             onsubmit={connectMail}
-            aria-label="Connect Gmail"
+            aria-label={t("Connect Gmail")}
           >
-            <h4>Gmail receipts</h4>
+            <h4>{t("Gmail receipts")}</h4>
             {#if mail?.connected}
               <p class="hint">
                 Connected: <b>{mail.account}</b>. Receipts and account notices
@@ -796,14 +800,10 @@
                 onclick={async () => {
                   await mailCall("mail_scan");
                   if (!mailError) showSources = false;
-                }}>{mailBusy ? "Scanning…" : "Scan now"}</Button
+                }}>{mailBusy ? t("Scanning…") : t("Scan now")}</Button
               >
             {:else}
-              <p class="hint">
-                Apple, Google Play, Netflix, Spotify and almost every shop email
-                a receipt for each charge, renewal and cancellation. Only real
-                receipts count: adverts and Promotions are left out.
-              </p>
+              <p class="hint">{t("Apple, Google Play, Netflix, Spotify and almost every shop email a receipt for each charge, renewal and cancellation. Only real receipts count: adverts and Promotions are left out.")}</p>
               <ol class="hint steps">
                 <li>
                   Turn on 2-Step Verification, then make an app password.
@@ -811,13 +811,13 @@
                     size="sm"
                     onclick={() =>
                       openLink("https://myaccount.google.com/apppasswords")}
-                    >Open App passwords</Button
+                    >{t("Open App passwords")}</Button
                   >
                 </li>
-                <li>Paste your Gmail address and that app password.</li>
+                <li>{t("Paste your Gmail address and that app password.")}</li>
               </ol>
               <label
-                >Gmail address <input
+                >{t("Gmail address")} <input
                   type="email"
                   autocomplete="off"
                   placeholder="you@gmail.com"
@@ -825,10 +825,10 @@
                 /></label
               >
               <label
-                >App password <input
+                >{t("App password")} <input
                   type="password"
                   autocomplete="off"
-                  placeholder="16 letters"
+                  placeholder={t("16 letters")}
                   bind:value={mailForm.password}
                 /></label
               >
@@ -839,8 +839,8 @@
                   !mailForm.email.trim() ||
                   !mailForm.password.trim()}
                 >{mailBusy
-                  ? "Connecting and scanning…"
-                  : "Connect and scan"}</Button
+                  ? t("Connecting and scanning…")
+                  : t("Connect and scan")}</Button
               >
               {#if mail?.network && !["converse", "open"].includes(mail.network)}
                 <p class="error">
@@ -850,74 +850,60 @@
               {/if}
             {/if}
           </form>
-          <section class="plans connect source" aria-label="Apple">
-            <h4>Apple (App Store, iCloud, Apple Music)</h4>
-            <p class="hint">
-              Apple lets no other app read your account. Ask Apple for a copy of
-              your data: on privacy.apple.com choose "Request a copy of your
-              data" and tick "Apple Media Services information". Apple emails a
-              link within a few days; add the .zip here.
-            </p>
+          <section class="plans connect source" aria-label={t("Apple")}>
+            <h4>{t("Apple (App Store, iCloud, Apple Music)")}</h4>
+              <p class="hint">{t(APPLE_HELP)}</p>
             <div class="row">
               <Button
                 size="sm"
                 onclick={() => openLink("https://privacy.apple.com/")}
-                >Ask Apple for my data</Button
+                >{t("Ask Apple for my data")}</Button
               >
               <Button
                 size="sm"
                 onclick={() =>
                   openLink("https://apps.apple.com/account/subscriptions")}
-                >See Apple subscriptions</Button
+                >{t("See Apple subscriptions")}</Button
               >
             </div>
             <Button
               size="sm"
               disabled={mailBusy}
-              onclick={() => picker?.click()}>Add Apple's file</Button
+              onclick={() => picker?.click()}>{t("Add Apple's file")}</Button
             >
           </section>
-          <section class="plans connect source" aria-label="Google Play">
-            <h4>Google Play</h4>
-            <p class="hint">
-              Google Takeout gives you your Play subscriptions, orders and
-              purchases. Only "Google Play Store" is ticked by the link below;
-              it is ready in minutes. Add the .zip here.
-            </p>
+          <section class="plans connect source" aria-label={t("Google Play")}>
+            <h4>{t("Google Play")}</h4>
+            <p class="hint">{t(PLAY_HELP)}</p>
             <div class="row">
               <Button
                 size="sm"
                 onclick={() =>
                   openLink(
                     "https://takeout.google.com/settings/takeout/custom/play",
-                  )}>Open Google Takeout</Button
+                  )}>{t("Open Google Takeout")}</Button
               >
               <Button
                 size="sm"
                 onclick={() =>
                   openLink(
                     "https://play.google.com/store/account/subscriptions",
-                  )}>See Play subscriptions</Button
+                  )}>{t("See Play subscriptions")}</Button
               >
             </div>
             <Button
               size="sm"
               disabled={mailBusy}
-              onclick={() => picker?.click()}>Add Google's file</Button
+              onclick={() => picker?.click()}>{t("Add Google's file")}</Button
             >
           </section>
-          <section class="plans connect source" aria-label="Bank statement">
-            <h4>Bank or card statement</h4>
-            <p class="hint">
-              Catches what never emails a receipt. Download a few months of your
-              statement as CSV from your bank's website or app. Anything charged
-              every week, month or year for about the same amount is found as a
-              subscription.
-            </p>
+          <section class="plans connect source" aria-label={t("Bank statement")}>
+            <h4>{t("Bank or card statement")}</h4>
+            <p class="hint">{t("Catches what never emails a receipt. Download a few months of your statement as CSV from your bank's website or app. Anything charged every week, month or year for about the same amount is found as a subscription.")}</p>
             <Button
               size="sm"
               disabled={mailBusy}
-              onclick={() => picker?.click()}>Add a statement</Button
+              onclick={() => picker?.click()}>{t("Add a statement")}</Button
             >
           </section>
         </div>
@@ -931,25 +917,21 @@
     {/if}
   {:else if tab === "subs"}
     <div class="pane">
-      <section class="plans subs" aria-label="Subscriptions">
+      <section class="plans subs" aria-label={t("Subscriptions")}>
         <div class="head">
-          <h4>Subscriptions</h4>
+          <h4>{t("Subscriptions")}</h4>
           <div class="buttons">
             <Button
               size="sm"
               onclick={() =>
                 openLink("https://apps.apple.com/account/subscriptions")}
-              >Open Apple subscriptions</Button
+              >{t("Open Apple subscriptions")}</Button
             >
           </div>
         </div>
-        <p class="hint">
-          The ones found in your receipts and added files are filled in for you,
-          marked "found for you"; add any others here. Cancel opens the store's
-          own page, where you sign in and make the change; then mark it here.
-        </p>
+        <p class="hint">{t(SUBSCRIPTION_HELP)}</p>
         {#if subError}<p class="error" role="alert">{subError}</p>{/if}
-        <ul class="sublist" aria-label="Active subscriptions">
+        <ul class="sublist" aria-label={t("Active subscriptions")}>
           {#each live as row, i (`${i}:${row.name}`)}
             <li>
               <span class="subname"
@@ -959,9 +941,9 @@
                   row.currency !== report.currency
                     ? inCurrency(row.price, row.currency)
                     : money(row.price)}
-                  {PER[row.period]}{row.renews
+                  {t(PER[row.period])}{row.renews
                     ? ` · renews ${row.renews}`
-                    : ""}{row.auto ? " · found for you" : ""}</span
+                    : ""}{row.auto ? ` · ${t("found for you")}` : ""}</span
                 ></span
               >
               <span class="buttons">
@@ -969,48 +951,48 @@
                   <Button
                     size="sm"
                     onclick={() => openLink(row.link || row.manage)}
-                    >Cancel on {STORE[row.store]}</Button
+                    >{tf("Cancel on {store}", { store: t(STORE[row.store]) })}</Button
                   >
                 {/if}
                 <Button size="sm" onclick={() => setStatus(row, "cancelled")}
-                  >Mark cancelled</Button
+                  >{t("Mark cancelled")}</Button
                 >
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Remove ${row.name}`}
+                  aria-label={tf("Remove {name}", { name: row.name })}
                   onclick={() => removeSub(row)}
-                  >{row.auto ? "Hide" : "Remove"}</Button
+                  >{row.auto ? t("Hide") : t("Remove")}</Button
                 >
               </span>
             </li>
           {:else}
-            <li class="note">No active subscription added or found yet.</li>
+            <li class="note">{t("No active subscription added or found yet.")}</li>
           {/each}
         </ul>
-        <form class="row" onsubmit={addSub} aria-label="Add a subscription">
+        <form class="row" onsubmit={addSub} aria-label={t("Add a subscription")}>
           <label class="wide"
-            >Name <input
+            >{t("Name")} <input
               type="text"
               maxlength="60"
-              placeholder="iCloud+"
+              placeholder={t("iCloud+")}
               bind:value={adding.name}
             /></label
           >
           <div class="pick">
-            <span>Store</span>
+            <span>{t("Store")}</span>
             <Dropdown
-              label="Store"
+              label={t("Store")}
               options={[
-                { value: "apple", label: "Apple" },
-                { value: "google", label: "Google Play" },
-                { value: "other", label: "Other" },
+                { value: "apple", label: t("Apple") },
+                { value: "google", label: t("Google Play") },
+                { value: "other", label: t("Other") },
               ]}
               bind:value={adding.store}
             />
           </div>
           <label
-            >Price <input
+            >{t("Price")} <input
               type="number"
               min="0"
               step="0.01"
@@ -1018,27 +1000,27 @@
             /></label
           >
           <div class="pick">
-            <span>Every</span>
+            <span>{t("Every")}</span>
             <Dropdown
-              label="Billing period"
+              label={t("Billing period")}
               options={[
-                { value: "month", label: "Month" },
-                { value: "year", label: "Year" },
-                { value: "week", label: "Week" },
+                { value: "month", label: t("Month") },
+                { value: "year", label: t("Year") },
+                { value: "week", label: t("Week") },
               ]}
               bind:value={adding.period}
             />
           </div>
-          <label>Renews <input type="date" bind:value={adding.renews} /></label>
+          <label>{t("Renews")} <input type="date" bind:value={adding.renews} /></label>
           <label class="wide"
-            >Renew link (optional) <input
+            >{t("Renew link (optional)")} <input
               type="url"
               placeholder="https://…"
               bind:value={adding.link}
             /></label
           >
           <Button type="submit" variant="primary" disabled={!adding.name.trim()}
-            >Add subscription</Button
+            >{t("Add subscription")}</Button
           >
         </form>
       </section>
@@ -1046,41 +1028,35 @@
     </div>
   {:else if tab === "wallets"}
     <div class="pane">
-      <section class="plans wallets" aria-label="Wallets">
-        <div class="head"><h4>Wallets</h4></div>
-        <p class="hint">
-          Where your money comes in and goes out. From your receipts and
-          statements, each wallet shows what came in and went out this month,
-          which subscriptions it pays for and, with its balance entered, how
-          many months those are covered. Services seen in your receipts are
-          added for you. Balances can't be read by any app, so type them in.
-        </p>
+      <section class="plans wallets" aria-label={t("Wallets")}>
+        <div class="head"><h4>{t("Wallets")}</h4></div>
+        <p class="hint">{t("Where your money comes in and goes out. From your receipts and statements, each wallet shows what came in and went out this month, which subscriptions it pays for and, with its balance entered, how many months those are covered. Services seen in your receipts are added for you. Balances can't be read by any app, so type them in.")}</p>
         {#if walletError}<p class="error" role="alert">{walletError}</p>{/if}
-        <ul class="sublist" aria-label="Your wallets">
+        <ul class="sublist" aria-label={t("Your wallets")}>
           {#each report.wallets as row, i (`${i}:${row.name}`)}
             <li>
               <span class="subname"
                 ><b>{row.name}</b>
                 <span class="note"
-                  >{KIND[row.kind]} · {row.updated || !row.auto
+                  >{t(KIND[row.kind])} · {row.updated || !row.auto
                     ? inCurrency(row.balance, row.currency)
-                    : "balance not entered"}{row.updated
-                    ? ` · as of ${row.updated}`
-                    : ""}{row.auto ? " · found for you" : ""}</span
+                    : t("balance not entered")}{row.updated
+                    ? ` · ${tf("as of {time}", { time: row.updated })}`
+                    : ""}{row.auto ? ` · ${t("found for you")}` : ""}</span
                 >
                 {#if row.moves}
                   <span class="note"
-                    >In this month {inCurrency(
+                    >{t("In this month")} {inCurrency(
                       row.received_month,
                       row.currency,
-                    )} · this year {inCurrency(row.received_year, row.currency)} ·
-                    out this month {inCurrency(row.spent_month, row.currency)} · last
+                    )} · {t("this year")} {inCurrency(row.received_year, row.currency)} ·
+                    {t("out this month")} {inCurrency(row.spent_month, row.currency)} · {t("last")}
                     {row.last}</span
                   >
                 {/if}
                 {#if row.pays_for.length}
                   <span class="note"
-                    >Pays for {row.pays_for.join(", ")} ({inCurrency(
+                    >{t("Pays for")} {row.pays_for.join(", ")} ({inCurrency(
                       row.pays_monthly,
                       row.currency,
                     )} a month){row.covers_months !== null
@@ -1096,49 +1072,49 @@
                   min="0"
                   step="0.01"
                   value={row.balance}
-                  aria-label={`Balance of ${row.name}`}
+                  aria-label={tf("Balance of {name}", { name: row.name })}
                   onchange={(e) => setBalance(row, e.currentTarget.value)}
                 />
                 {#if row.open}
                   <Button size="sm" onclick={() => openLink(row.open)}
-                    >Open {KIND[row.kind]}</Button
+                    >{tf("Open {service}", { service: t(KIND[row.kind]) })}</Button
                   >
                 {/if}
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Remove ${row.name}`}
+                  aria-label={tf("Remove {name}", { name: row.name })}
                   onclick={() => removeWallet(row)}
-                  >{row.auto ? "Hide" : "Remove"}</Button
+                  >{row.auto ? t("Hide") : t("Remove")}</Button
                 >
               </span>
             </li>
           {:else}
-            <li class="note">No wallet added yet.</li>
+            <li class="note">{t("No wallet added yet.")}</li>
           {/each}
         </ul>
-        <form class="row" onsubmit={addWallet} aria-label="Add a wallet">
+        <form class="row" onsubmit={addWallet} aria-label={t("Add a wallet")}>
           <label class="wide"
-            >Wallet name <input
+            >{t("Wallet name")} <input
               type="text"
               maxlength="60"
-              placeholder="PayPal business"
+              placeholder={t("PayPal business")}
               bind:value={wallet.name}
             /></label
           >
           <div class="pick">
-            <span>Service</span>
+            <span>{t("Service")}</span>
             <Dropdown
-              label="Wallet service"
+              label={t("Wallet service")}
               options={Object.entries(KIND).map(([value, label]) => ({
                 value,
-                label,
+                label: t(label),
               }))}
               bind:value={wallet.kind}
             />
           </div>
           <label
-            >Balance <input
+            >{t("Balance")} <input
               type="number"
               min="0"
               step="0.01"
@@ -1146,48 +1122,43 @@
             /></label
           >
           <div class="pick">
-            <span>Currency</span>
+            <span>{t("Currency")}</span>
             <Dropdown
-              label="Wallet currency"
+              label={t("Wallet currency")}
               options={found.currencies.map((c) => ({ value: c, label: c }))}
               bind:value={wallet.currency}
             />
           </div>
           <label class="wide"
-            >Wallet link (optional) <input
+            >{t("Wallet link (optional)")} <input
               type="url"
               placeholder="https://…"
               bind:value={wallet.link}
             /></label
           >
           <Button type="submit" variant="primary" disabled={!wallet.name.trim()}
-            >Add wallet</Button
+            >{t("Add wallet")}</Button
           >
         </form>
       </section>
     </div>
   {:else}
     <div class="pane">
-      <form class="plans" onsubmit={save} aria-label="Your plans and prices">
+      <form class="plans" onsubmit={save} aria-label={t("Your plans and prices")}>
         <div class="head">
-          <h4>Your plans and prices</h4>
+          <h4>{t("Your plans and prices")}</h4>
           <div class="currency">
-            <span>Currency</span>
+            <span>{t("Currency")}</span>
             <Dropdown
-              label="Currency"
+              label={t("Currency")}
               options={found.currencies.map((c) => ({ value: c, label: c }))}
               bind:value={currency}
             />
           </div>
         </div>
-        <p class="hint">
-          Add each thing you pay for: a subscription's monthly price, and for a
-          pay-as-you-go key, its price per million tokens and the tool whose
-          tokens it pays for. AI plans found in your receipts are listed below;
-          they already count on the Overview.
-        </p>
+        <p class="hint">{t("Add each thing you pay for: a subscription's monthly price, and for a pay-as-you-go key, its price per million tokens and the tool whose tokens it pays for. AI plans found in your receipts are listed below; they already count on the Overview.")}</p>
         {#if report.rows.some((r) => r.auto)}
-          <ul class="sublist" aria-label="Plans found for you">
+          <ul class="sublist" aria-label={t("Plans found for you")}>
             {#each report.rows.filter((r) => r.auto) as row (row.name)}
               <li>
                 <span class="subname"
@@ -1202,12 +1173,12 @@
                   ></span
                 >
                 <span class="buttons">
-                  <Button size="sm" onclick={() => keepPlan(row)}>Keep</Button>
+                  <Button size="sm" onclick={() => keepPlan(row)}>{t("Keep")}</Button>
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={`Hide ${row.name}`}
-                    onclick={() => hide(row.name)}>Hide</Button
+                    aria-label={tf("Hide {name}", { name: row.name })}
+                    onclick={() => hide(row.name)}>{t("Hide")}</Button
                   >
                 </span>
               </li>
@@ -1217,15 +1188,15 @@
         {#each draft as plan, i (i)}
           <div class="row">
             <label class="wide"
-              >Name <input
+              >{t("Name")} <input
                 type="text"
                 maxlength="60"
-                placeholder="Claude Max"
+                placeholder={t("Claude Max")}
                 bind:value={plan.name}
               /></label
             >
             <div class="pick">
-              <span>Tokens from</span>
+              <span>{t("Tokens from")}</span>
               <Dropdown
                 label={`Tokens from, plan ${i + 1}`}
                 options={providerOptions}
@@ -1233,7 +1204,7 @@
               />
             </div>
             <label
-              >Monthly price <input
+              >{t("Monthly price")} <input
                 type="number"
                 min="0"
                 step="0.01"
@@ -1242,7 +1213,7 @@
               /></label
             >
             <label
-              >Per million tokens <input
+              >{t("Per million tokens")} <input
                 type="number"
                 min="0"
                 step="0.01"
@@ -1253,9 +1224,9 @@
             <Button
               size="sm"
               variant="ghost"
-              aria-label={`Remove plan ${plan.name || i + 1}`}
+              aria-label={tf("Remove plan {name}", { name: plan.name || i + 1 })}
               onclick={() => (draft = draft.filter((_, j) => j !== i))}
-              >Remove</Button
+              >{t("Remove")}</Button
             >
           </div>
         {/each}
@@ -1265,9 +1236,9 @@
               (draft = [
                 ...draft,
                 { name: "", provider: "", monthly: 0, per_million: 0 },
-              ])}>Add a plan</Button
+              ])}>{t("Add a plan")}</Button
           >
-          <Button type="submit" variant="primary">Save</Button>
+          <Button type="submit" variant="primary">{t("Save")}</Button>
           {#if saved}<span class="note" role="status">{saved}</span>{/if}
         </div>
         {#if formError}<p class="error" role="alert">{formError}</p>{/if}
@@ -1277,18 +1248,18 @@
 {/if}
 
 {#snippet inactiveList(gone: SubRow[])}
-  <section class="plans inactive" aria-label="Inactive subscriptions">
-    <h4>Inactive subscriptions</h4>
+  <section class="plans inactive" aria-label={t("Inactive subscriptions")}>
+    <h4>{t("Inactive subscriptions")}</h4>
     <ul class="sublist">
       {#each gone as row, i (`${i}:${row.name}`)}
         <li>
           <span class="subname"
             ><b>{row.name}</b>
             <span class="note"
-              >{row.state === "expired" ? "Expired" : "Cancelled"} · {STORE[
+              >{t(row.state === "expired" ? "Expired" : "Cancelled")} · {STORE[
                 row.store
               ]} · {money(row.price)}
-              {PER[row.period]}{row.renews
+              {t(PER[row.period])}{row.renews
                 ? ` · ${row.state === "expired" ? "ended" : "ends"} ${row.renews}`
                 : ""}</span
             ></span
@@ -1298,22 +1269,22 @@
               <Button
                 size="sm"
                 variant="primary"
-                onclick={() => openLink(row.resubscribe)}>Resubscribe</Button
+                onclick={() => openLink(row.resubscribe)}>{t("Resubscribe")}</Button
               >
             {/if}
             <Button size="sm" onclick={() => setStatus(row, "active")}
-              >Mark active</Button
+              >{t("Mark active")}</Button
             >
             <Button
               size="sm"
               variant="ghost"
-              aria-label={`Remove ${row.name}`}
-              onclick={() => removeSub(row)}>Remove</Button
+              aria-label={tf("Remove {name}", { name: row.name })}
+              onclick={() => removeSub(row)}>{t("Remove")}</Button
             >
           </span>
         </li>
       {:else}
-        <li class="note">No cancelled or expired subscription.</li>
+        <li class="note">{t("No cancelled or expired subscription.")}</li>
       {/each}
     </ul>
   </section>
