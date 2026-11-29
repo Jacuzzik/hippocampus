@@ -163,6 +163,9 @@
         command: string | null;
         status: string | null;
         percent: number | null;
+        // True when the CLI did not report the context and the screen size was used instead; source says which.
+        estimate?: boolean;
+        source?: string | null;
         running?: string[];
         last?: string | null;
         model?: string | null;
@@ -322,18 +325,22 @@
           params: { agent: id },
         });
         backend.seen(info.boot);
-        const percent = info.command
-          ? (
-              await invoke<{ percent: number }>("sidecar_call", {
-                method: "terminal_context",
-                params: { agent: id },
-              })
-            ).percent
+        const reading = info.command
+          ? await invoke<{
+              percent: number;
+              estimate?: boolean;
+              source?: string;
+            }>("sidecar_call", {
+              method: "terminal_context",
+              params: { agent: id },
+            })
           : null;
         live[id] = {
           command: info.command,
           status: info.status,
-          percent,
+          percent: reading?.percent ?? null,
+          estimate: reading?.estimate ?? false,
+          source: reading?.source ?? null,
           running: info.running,
           last: info.last,
           model: info.model,
@@ -588,8 +595,15 @@
             style="width: {live.hippoherman?.percent ?? 0}%"
           ></span></span
         >
-        <span class="pct"
-          ><CountUp value={live.hippoherman?.percent} none={NO_DATA} /></span
+        <span
+          class="pct"
+          title={live.hippoherman?.estimate
+            ? live.hippoherman?.source
+            : undefined}
+          >{live.hippoherman?.estimate ? "~" : ""}<CountUp
+            value={live.hippoherman?.percent}
+            none={NO_DATA}
+          /></span
         >
       </span>
     </div>
@@ -687,8 +701,15 @@
                 style="width: {live[agent.id]?.percent ?? 0}%"
               ></span></span
             >
-            <span class="pct"
-              ><CountUp value={live[agent.id]?.percent} none={NO_DATA} /></span
+            <span
+              class="pct"
+              title={live[agent.id]?.estimate
+                ? live[agent.id]?.source
+                : undefined}
+              >{live[agent.id]?.estimate ? "~" : ""}<CountUp
+                value={live[agent.id]?.percent}
+                none={NO_DATA}
+              /></span
             >
           </span>
         </span>

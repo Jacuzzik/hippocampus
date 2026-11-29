@@ -49,6 +49,18 @@ test("the tasks tab opens the task board", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Tasks" })).toBeVisible();
 });
 
+test("an estimated context shows a tilde, and its source on hover", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    (window as unknown as { __cliCommand: string; __contextEstimated: boolean }).__cliCommand = "claude";
+    (window as unknown as { __contextEstimated: boolean }).__contextEstimated = true;
+  });
+  const bar = page.getByLabel("Agents");
+  await expect(bar.getByText("~42%").first()).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTitle("codex screen size (estimate)").first()).toBeVisible();
+});
+
 test("the Tasks tab can create and edit an owner card", async ({ page }) => {
   await page.getByRole("tab", { name: "tasks" }).click();
   const board = page.getByRole("region", { name: "Tasks" });

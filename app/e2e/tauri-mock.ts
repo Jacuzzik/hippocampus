@@ -1133,8 +1133,17 @@ export async function mockSidecar(
           }
           case "terminal_resize":
             return { ok: true };
-          case "terminal_context":
-            return { percent: 42 };
+          case "terminal_context": {
+            // A test sets window.__contextEstimated to act out a CLI that does not report its context.
+            const estimated = Boolean(
+              (window as unknown as { __contextEstimated?: boolean }).__contextEstimated,
+            );
+            return {
+              percent: 42,
+              estimate: estimated,
+              source: estimated ? "codex screen size (estimate)" : "Claude Code",
+            };
+          }
           case "provider_usage": {
             const days = (values: number[]) => [
               ...Array.from({ length: 14 - values.length }, () => 0),
