@@ -62,6 +62,10 @@ METHODS: dict[str, Method] = {
     "user_sign_in_cancel": _m("Stop waiting for the browser sign-in."),
     "user_sign_out": _m("Sign out and delete the saved sign-in from the keychain."),
     "user_delete": _m("Delete the Hippocampus account on the service, then sign out."),
+    "user_plan": _m("The signed-in account's plan: free or supporter. Free when signed out."),
+    "user_set_plan": _m(
+        "Set the account's plan. Free needs no record; supporter needs the service's signed record."
+    ),
     "user_consent": _m("Save the sync and usage-history choices (both off by default)."),
     "user_sync_save": _m(
         "Upload the added agents and settings (and usage per day, if on) to the account."
@@ -318,7 +322,9 @@ METHODS: dict[str, Method] = {
     "terminal_stop": _m("Stop an agent's program.", _AGENT),
     "terminal_detach": _m("Leave an agent's program running with no window attached.", _AGENT),
     "remote_status": _m("Whether an agent's remote control is connected, and its link.", _AGENT),
-    "terminal_context": _m("How full an agent's context is, and whether that is reported or estimated.", _AGENT),
+    "terminal_context": _m(
+        "How full an agent's context is, and whether that is reported or estimated.", _AGENT
+    ),
     "terminal_traces": _m("What an agent ran.", _AGENT),
     "terminal_rebrief": _m("Point a running agent at its briefing again.", _AGENT),
     "briefing_preview": _m("The briefing a new agent would start with."),

@@ -16,6 +16,7 @@ The app never sees a password, and the user's provider API keys are not involved
 import base64
 import hashlib
 import json
+import logging
 import os
 import secrets
 import threading
@@ -39,9 +40,12 @@ AUTH_URL = "https://qrdehlqmqydphizlznhr.supabase.co"
 AUTH_KEY = "sb_publishable_PCRx2rK7SQwNBAJRl_fY9w_05ttd0f3"
 # The website, where share links open (14.04) and the account page lives (14.03).
 SITE_URL = os.environ.get("HIPPOCAMPUS_SITE_URL", "https://hippocampus-app.vercel.app").rstrip("/")
+logger = logging.getLogger("hippocampus.account")
 KEYCHAIN = "hippocampus-account"
 KEYCHAIN_USER = "session"
 CONSENT_FILE = "account.json"
+PLANS = ("free", "supporter")  # 14.05: every account starts on free
+PLANS_FILE = "plans.json"  # per account id: the plan and the signed record that gave it
 WAIT_S = 300  # how long the local server waits for the browser to come back
 REFRESH_EARLY_S = 60
 
@@ -94,6 +98,16 @@ def _signed_out_reason(why: Exception, expired: bool) -> str:
 
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def verified_plan(user_id: str, record: object) -> str:
+    """The plan the account service has signed for this user, checked against its record.
+
+    BLOCKED (14.05): the app cannot yet check a signature from the account service. That needs the
+    service's signing key (or its public keys) and a signed plan record format from the owner's
+    backend. Until it exists every account is on the free plan, whatever a token or file says.
+    """
+    return "free"
 
 
 def pkce() -> tuple[str, str]:
@@ -218,7 +232,7 @@ class Account:
             "offline": offline,
             "email": user.get("email", ""),
             "name": meta.get("full_name") or meta.get("name") or "",
-            "plan": (user.get("app_metadata") or {}).get("plan", "free"),
+            "plan": self.plan()["plan"],
         }
 
     def _refresh(self, session: dict[str, Any]) -> dict[str, Any]:
@@ -231,6 +245,55 @@ class Account:
         fresh.setdefault("user", session.get("user"))
         self._save(fresh)
         return fresh
+
+    # The plan (14.05) -------------------------------------------------------------------------
+    def _user_id(self) -> str | None:
+        session = self._load()
+        if not session:
+            return None
+        return (session.get("user") or {}).get("id") or None
+
+    def _plans(self) -> dict[str, Any]:
+        path = self.storage / PLANS_FILE
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        except (OSError, ValueError):
+            logger.exception("plan file %s is unreadable; every account is on free", path)
+            return {}
+        return raw if isinstance(raw, dict) else {}
+
+    def plan(self) -> dict[str, Any]:
+        """The plan of the signed-in account. Free when signed out or when no record verifies."""
+        user_id = self._user_id()
+        if not user_id:
+            return {"plan": "free", "signed_in": False}
+        saved = self._plans().get(user_id)
+        record = saved.get("record") if isinstance(saved, dict) else None
+        return {"plan": verified_plan(user_id, record), "signed_in": True}
+
+    def set_plan(self, plan: object, record: object = None) -> dict[str, Any]:
+        """Set the signed-in account's plan. Free needs no record; supporter needs the service's signed one."""
+        if plan not in PLANS:
+            raise ValueError(f'"plan" must be one of: {", ".join(PLANS)}')
+        user_id = self._user_id()
+        if not user_id:
+            raise ValueError("Sign in first, under Settings > Account.")
+        plans = self._plans()
+        if plan == "free":
+            plans.pop(user_id, None)
+        else:
+            if verified_plan(user_id, record) != plan:
+                raise ValueError(
+                    "A supporter plan needs a signed record from the account service; "
+                    "that check is not built yet."
+                )
+            plans[user_id] = {"plan": plan, "record": record}
+        path = self.storage / PLANS_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(plans, indent=2), encoding="utf-8")
+        tmp.replace(path)
+        return self.plan()
 
     # Signing in --------------------------------------------------------------------------------
     def start(self, open_browser: bool = False) -> dict[str, Any]:

@@ -22,7 +22,11 @@ class FakeService:
     def __init__(self) -> None:
         self.offline = False
         self.refuse_refresh = False
-        self.user = {"email": "ada@example.com", "user_metadata": {"full_name": "Ada"}}
+        self.user = {
+            "id": "user-ada",
+            "email": "ada@example.com",
+            "user_metadata": {"full_name": "Ada"},
+        }
         self.calls: list[str] = []
         self.challenge = ""
         self.deleted_on_web = False
@@ -153,7 +157,39 @@ def test_switching_accounts(tmp_path: Path, chain: dict) -> None:
     }
     sign_in(acct, service)
     status = acct.status()
-    assert status["email"] == "bo@example.com" and status["plan"] == "supporter"
+    # The plan a token claims is not trusted until the signed plan record can be checked (14.05).
+    assert status["email"] == "bo@example.com" and status["plan"] == "free"
+
+
+def test_plan_is_free_by_default_and_supporter_is_refused(tmp_path: Path, chain: dict) -> None:
+    acct, service = make(tmp_path)
+    assert acct.plan() == {"plan": "free", "signed_in": False}
+    sign_in(acct, service)
+    assert acct.plan() == {"plan": "free", "signed_in": True}
+    with pytest.raises(ValueError, match="signed record"):
+        acct.set_plan("supporter")
+    assert acct.set_plan("free")["plan"] == "free"
+    with pytest.raises(ValueError, match="plan"):
+        acct.set_plan("pro")
+
+
+def test_plan_record_is_checked_by_the_one_function(
+    tmp_path: Path, chain: dict, monkeypatch
+) -> None:
+    from core import account as account_module
+
+    acct, service = make(tmp_path)
+    sign_in(acct, service)
+    monkeypatch.setattr(
+        account_module,
+        "verified_plan",
+        lambda user, record: "supporter" if user == "user-ada" else "free",
+    )
+    assert acct.set_plan("supporter", {"sig": "x"})["plan"] == "supporter"
+    # The record is kept with this account, not the computer: another account is on free.
+    service.user = {"id": "user-bo", "email": "x@example.com", "user_metadata": {}}
+    sign_in(acct, service)
+    assert acct.plan()["plan"] == "free"
 
 
 def test_deleting_an_account(tmp_path: Path, chain: dict) -> None:
