@@ -94,6 +94,9 @@ METHODS: dict[str, Method] = {
         ("name", 'a file "name"'),
         ("text", 'the "text"'),
     ),
+    "export_activity": _m(
+        "Save the activity log, with the kind, date and agent filters, as a Markdown table in the exports folder."
+    ),
     "export_notes": _m("Zip the notes of the open vault into the exports folder."),
     "cards": _m("The agent cards."),
     "card_from_note": _m("Make a card from text selected in a note, with a link back."),

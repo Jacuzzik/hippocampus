@@ -100,7 +100,7 @@ class HivePart:
             f"Circuit breaker: {name} is at {stage}",
             f"{why}\n{note}",
         )
-        self.note("budget", text=f"circuit breaker moved {agent} to {stage}: {why}")
+        self.note("budget", agent=agent, text=f"circuit breaker moved {agent} to {stage}: {why}")
         self.alert(f"Circuit breaker: {name} is at {stage}", why)
         self.changed("inbox")
 
@@ -157,7 +157,9 @@ class HivePart:
                     self.terminals.send_line(agent, line)
                 except RuntimeError:
                     continue
-                self.note("budget", text=f"circuit breaker steered {agent}: {reason['text']}")
+                self.note(
+                    "budget", agent=agent, text=f"circuit breaker steered {agent}: {reason['text']}"
+                )
                 self.alert(f"Circuit breaker: {row.get('name', agent)}", reason["text"])
         if {a: f["level"] for a, f in seen.items()} != {
             a: f["level"] for a, f in self.breakers.items()

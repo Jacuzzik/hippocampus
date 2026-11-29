@@ -1,14 +1,20 @@
 """Records the app keeps on this computer: the crash list, the backend log and the saved webhooks."""
 
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from core import (
+    activity as journal,
+)
 from core import (
     app_log,
     crash_log,
     exports,
     webhooks,
 )
+
+EXPORT_ROWS = 5000
 
 
 class RecordsPart:
@@ -37,6 +43,39 @@ class RecordsPart:
         """Save a text the window made (the graph as a picture) into the exports folder."""
         path = exports.save_text(self.storage, request.get("name"), request.get("text"))
         return {"path": str(path)}
+
+    def export_activity(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Save the activity log, with the same kind, date and agent filters as `activity`, as a
+        Markdown table in the exports folder. The log is only read."""
+        kind = request.get("kind")
+        if kind is not None and kind not in journal.KINDS:
+            raise ValueError(f"kind must be one of: {', '.join(journal.KINDS)}")
+        dates = {}
+        for key in ("since", "until"):
+            value = request.get(key)
+            if value is not None:
+                try:
+                    datetime.strptime(str(value), "%Y-%m-%d")
+                except ValueError:
+                    raise ValueError(f'"{key}" must be a date like 2026-11-21') from None
+                dates[key] = str(value)
+        agent = request.get("agent")
+        rows = journal.read(
+            self.storage,
+            kind,
+            EXPORT_ROWS,
+            agent=str(agent) if agent else None,
+            **dates,
+        )
+        if not rows:
+            raise ValueError("there are no activity rows to export")
+        lines = ["| When | Kind | Agent | What |", "| --- | --- | --- | --- |"]
+        for row in rows:
+            what = str(row.get("text") or row.get("tool") or row.get("name") or "")
+            cells = [row.get("ts", ""), row.get("kind", ""), row.get("agent", ""), what]
+            lines.append("| " + " | ".join(_cell(c) for c in cells) + " |")
+        path = exports.save_text(self.storage, "activity-log.md", "\n".join(lines) + "\n")
+        return {"path": str(path), "rows": len(rows)}
 
     def export_notes(self) -> dict[str, Any]:
         """Zip every note of the open vault into the exports folder. The vault is only read."""
@@ -84,3 +123,8 @@ class RecordsPart:
     @property
     def webhooks_path(self) -> Path:
         return self.storage / "webhooks.json"
+
+
+def _cell(value: object) -> str:
+    """One Markdown table cell: no line breaks, and a pipe is escaped so it cannot split the row."""
+    return str(value).replace("\r", " ").replace("\n", " ").replace("|", "\\|")

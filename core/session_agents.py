@@ -79,7 +79,7 @@ class AgentsPart:
             saved["folder"] = saved.pop("worktree_of")
             saved.pop("branch", None)
             changed = True
-            self.note("setting", text=f"removed {agent}'s own worktree on archive")
+            self.note("setting", agent=agent, text=f"removed {agent}'s own worktree on archive")
         if changed:
             added_agents.save(self.agents_path, agents)
         return agents
@@ -244,7 +244,9 @@ class AgentsPart:
             saved["folder"] = saved.pop("worktree_of")
             saved.pop("branch", None)
         added_agents.save(self.agents_path, agents)
-        self.note("setting", text=f"{'gave' if on else 'took back'} {agent} its own worktree")
+        self.note(
+            "setting", agent=agent, text=f"{'gave' if on else 'took back'} {agent} its own worktree"
+        )
         return {"agent": saved, "restart": True}
 
     def mcp_servers(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -254,7 +256,9 @@ class AgentsPart:
         folder = self._agent_folder(request.get("agent"))
         found = mcp_config.add(folder, request.get("name"), request.get("line"))
         self.note(
-            "setting", text=f"added the MCP server {request.get('name')} to {request.get('agent')}"
+            "setting",
+            agent=str(request.get("agent")),
+            text=f"added the MCP server {request.get('name')} to {request.get('agent')}",
         )
         return {"servers": found, "restart": True}
 
@@ -263,6 +267,7 @@ class AgentsPart:
         found = mcp_config.remove(folder, request.get("name"))
         self.note(
             "setting",
+            agent=str(request.get("agent")),
             text=f"removed the MCP server {request.get('name')} from {request.get('agent')}",
         )
         return {"servers": found, "restart": True}
