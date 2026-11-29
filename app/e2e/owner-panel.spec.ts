@@ -66,6 +66,45 @@ test("the Tasks tab can create and edit an owner card", async ({ page }) => {
   await expect(board.getByText("Research list")).toBeVisible();
 });
 
+test("an owner card waits on the cards it depends on, and says so until they are done", async ({
+  page,
+}) => {
+  await page.getByRole("tab", { name: "tasks" }).click();
+  const board = page.getByRole("region", { name: "Tasks" });
+  for (const title of ["Draft outline", "Send draft"]) {
+    await board.getByRole("textbox", { name: "Card title" }).fill(title);
+    await board
+      .getByRole("textbox", { name: "Card details" })
+      .fill("Owner card");
+    await board.getByRole("button", { name: "Add card" }).click();
+    await expect(
+      board.getByRole("combobox", { name: `Status of ${title}` }),
+    ).toBeVisible();
+  }
+  const sendDraft = board
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("combobox", { name: "Status of Send draft" }),
+    });
+  await sendDraft.getByRole("checkbox", { name: "Draft outline" }).check();
+  await sendDraft
+    .getByRole("combobox", { name: "Status of Send draft" })
+    .selectOption("doing");
+  await expect(sendDraft).toContainText("waits on open cards: c1");
+  const outline = board
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("combobox", { name: "Status of Draft outline" }),
+    });
+  await outline
+    .getByRole("combobox", { name: "Status of Draft outline" })
+    .selectOption("done");
+  await sendDraft
+    .getByRole("combobox", { name: "Status of Send draft" })
+    .selectOption("doing");
+  await expect(sendDraft).not.toContainText("waits on open cards");
+});
+
 test("a task card starts a temp on its text, and the Temps tab lists it", async ({
   page,
 }) => {

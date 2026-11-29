@@ -193,6 +193,8 @@ export async function mockSidecar(
         title: string;
         body: string;
         source: string;
+        status: string;
+        depends_on: string[];
       }[] = [];
       const texts: Record<string, string> = {
         "alpha.md": [
@@ -784,14 +786,26 @@ export async function mockSidecar(
           case "cards":
             return { cards: ownerCards };
           case "card_create": {
-            const card = { id: `c${ownerCards.length + 1}`, title: String(args.params?.title), body: String(args.params?.body), source: "" };
+            const card = { id: `c${ownerCards.length + 1}`, title: String(args.params?.title), body: String(args.params?.body), source: "", status: "todo", depends_on: [] };
             ownerCards.push(card);
             return { card };
           }
           case "card_update": {
             const card = ownerCards.find((row) => row.id === args.params?.id);
             if (!card) throw new Error("no card with that id");
-            Object.assign(card, { title: args.params?.title, body: args.params?.body });
+            if (args.params?.title !== undefined) card.title = String(args.params.title);
+            if (args.params?.body !== undefined) card.body = String(args.params.body);
+            if (Array.isArray(args.params?.depends_on))
+              card.depends_on = args.params.depends_on.map(String);
+            if (args.params?.status !== undefined) {
+              // Like the backend: a card moves to doing only when every card it waits on is done.
+              const open = card.depends_on.filter(
+                (id) => ownerCards.find((row) => row.id === id)?.status !== "done",
+              );
+              if (args.params.status === "doing" && open.length > 0)
+                throw new Error(`waits on open cards: ${open.join(", ")}`);
+              card.status = String(args.params.status);
+            }
             return { card };
           }
           case "card_from_note": {
@@ -803,6 +817,8 @@ export async function mockSidecar(
                   .split("\n")[0] ?? "",
               body: String(args.params?.text ?? ""),
               source: String(args.params?.path),
+              status: "todo",
+              depends_on: [] as string[],
             };
             if (!card.title)
               throw new Error("Select some text in the note first.");

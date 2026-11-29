@@ -14,9 +14,14 @@
     body: string;
     source?: string;
     note?: string;
+    status?: string;
+    depends_on?: string[];
   };
+  const STATUSES = ["todo", "doing", "blocked", "done"];
   let cards = $state<Card[]>([]);
   let error = $state<string | null>(null);
+  // A refused change (for example "waits on open cards") is shown on the card it was for.
+  let cardErrors = $state<Record<string, string>>({});
   let loaded = $state(false);
   let title = $state("");
   let body = $state("");
@@ -44,6 +49,27 @@
     } catch (cause) {
       error = String(cause);
     }
+  }
+
+  // One change to a card. A refusal is kept on that card and the card is read again, so the control
+  // shows the saved state, not the one the user just picked.
+  async function change(card: Card, changes: Record<string, unknown>): Promise<void> {
+    try {
+      await call("card_update", { id: card.id, ...changes });
+      cardErrors[card.id] = "";
+    } catch (cause) {
+      cardErrors[card.id] = String(cause);
+    }
+    await load();
+  }
+
+  // Depends on: the picked cards, which must all be done before this card can move to doing.
+  function setDependency(card: Card, other: string, on: boolean): Promise<void> {
+    const current = card.depends_on ?? [];
+    const next = on
+      ? [...current.filter((id) => id !== other), other]
+      : current.filter((id) => id !== other);
+    return change(card, { depends_on: next });
   }
 
   async function save(card: Card): Promise<void> {
@@ -102,6 +128,32 @@
         {:else}
         <span>{card.title}</span>
         {#if card.source}<small>from {card.source}</small>{/if}
+        <select
+          aria-label={`Status of ${card.title}`}
+          value={card.status ?? "todo"}
+          onchange={(e) => void change(card, { status: e.currentTarget.value })}
+        >
+          {#each STATUSES as status (status)}<option value={status}>{status}</option>{/each}
+        </select>
+        <fieldset class="deps">
+          <legend>Waits on</legend>
+          {#each cards.filter((other) => other.id !== card.id) as other (other.id)}
+            <label>
+              <input
+                type="checkbox"
+                checked={(card.depends_on ?? []).includes(other.id)}
+                onchange={(e) =>
+                  void setDependency(card, other.id, e.currentTarget.checked)}
+              />
+              {other.title}
+            </label>
+          {:else}
+            <span class="muted">No other cards</span>
+          {/each}
+        </fieldset>
+        {#if cardErrors[card.id]}
+          <p class="muted" role="alert">{cardErrors[card.id]}</p>
+        {/if}
         <button type="button" class="temp" onclick={() => { editing = card.id; editTitle = card.title; editBody = card.body; }}>Edit</button>
         <button type="button" class="temp" onclick={() => openNote(card)}
           >{card.note ? "Open note" : "Make note"}</button
