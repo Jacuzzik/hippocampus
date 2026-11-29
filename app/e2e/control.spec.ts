@@ -320,7 +320,7 @@ test("a saved webhook can be tested once and the result is shown", async ({
   await openControl(page);
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await dialog.getByRole("tab", { name: "Work" }).click();
-  await dialog.getByRole("textbox", { name: "Name" }).fill("Nightly links");
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Nightly links");
   await dialog.getByRole("button", { name: "Add webhook" }).click();
   await dialog.getByRole("button", { name: "Test Nightly links" }).click();
   await expect(dialog.getByRole("status")).toContainText(

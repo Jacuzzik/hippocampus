@@ -84,10 +84,13 @@ test("every button in the Add agent and account dialogs has a name and a size th
   await page.goto("/");
   await page.getByRole("button", { name: "+ Add agent" }).first().click();
   await expect(page.getByRole("dialog", { name: "Add agent" })).toBeVisible();
+  // The dialog scales in from 0.97; measure once the entrance animation has ended.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   expect(await audit(page), "Add agent").toEqual([]);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Setup and account" }).click();
   await expect(page.getByRole("dialog").first()).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   expect(await audit(page), "Setup and account").toEqual([]);
 });
 
