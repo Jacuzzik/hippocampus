@@ -289,6 +289,10 @@ export async function mockSidecar(
         app: { five_hour: 0, daily: 200000, weekly: 0, monthly: 0 },
         assistant: { five_hour: 20000, daily: 50000, weekly: 0, monthly: 0 },
       };
+      // Each agent with its own caps (kevin has a daily cap), kept as the fake sidecar's state.
+      let agentCaps: Record<string, { five_hour: number; daily: number; weekly: number; monthly: number }> = {
+        kevin: { five_hour: 0, daily: 5000, weekly: 0, monthly: 0 },
+      };
       const budgetUsed = {
         app: { five_hour: 4100, daily: 12400, weekly: 30100, monthly: 41000 },
         assistant: {
@@ -298,6 +302,19 @@ export async function mockSidecar(
           monthly: 33000,
         },
       };
+      // The budget as the Settings window reads it: caps, use, and each agent's own caps.
+      const budgetView = () => ({
+        caps: budgetCaps,
+        used: budgetUsed,
+        allowance,
+        by_agent: { assistant: 12000, kevin: 3400 },
+        agents: Object.fromEntries(
+          Object.entries(agentCaps).map(([name, caps]) => [
+            name,
+            { caps, used: { five_hour: 0, daily: 3400, weekly: 0, monthly: 0 } },
+          ]),
+        ),
+      });
       let allowance = false;
       let localServers: Record<string, string> = {};
       const activityRows = [
@@ -912,12 +929,15 @@ export async function mockSidecar(
               modes: ["off", "listen", "converse", "open"],
             };
           case "budget":
-            return {
-              caps: budgetCaps,
-              used: budgetUsed,
-              allowance,
-              by_agent: { assistant: 12000, kevin: 3400 },
-            };
+            return budgetView();
+          case "set_agent_budget": {
+            const name = String(args.params?.agent);
+            const caps = args.params?.caps as (typeof agentCaps)[string];
+            agentCaps = Object.values(caps).some((v) => v > 0)
+              ? { ...agentCaps, [name]: caps }
+              : Object.fromEntries(Object.entries(agentCaps).filter(([k]) => k !== name));
+            return budgetView();
+          }
           case "set_budget":
             budgetCaps = args.params as typeof budgetCaps;
             return { caps: budgetCaps, used: budgetUsed, allowance };

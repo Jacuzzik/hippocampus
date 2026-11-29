@@ -11,6 +11,7 @@
     parseCap,
     usageLine,
     type Caps,
+    type Window,
   } from "./model";
 
   // Token caps per day, week and month. 0 means no cap. Over a cap, the assistant pauses.
@@ -20,12 +21,18 @@
     used: { app: Caps; assistant: Caps };
     allowance: boolean;
     by_agent?: Record<string, number>;
+    // Each agent with its own caps, and what it has used.
+    agents?: Record<string, Scope>;
   };
   const LABELS = { app: "Whole app", assistant: "Assistant" } as const;
   const SCOPES = ["app", "assistant"] as const;
 
   let budget = $state<BudgetState | null>(null);
   let draft = $state<Record<string, string>>({});
+  // One row per agent: its caps (draft text, keyed "agent.window") and agents added here before any use.
+  let agentDraft = $state<Record<string, string>>({});
+  let extraAgents = $state<string[]>([]);
+  let newAgent = $state("");
   let error = $state<string | null>(null);
   let saved = $state(false);
 
@@ -37,6 +44,69 @@
           WINDOWS.map((w) => [`${scope}.${w}`, caps[w] ? String(caps[w]) : ""]),
         ),
       );
+      fillAgentDrafts(budget);
+    } catch (cause) {
+      error = String(cause);
+    }
+  }
+
+  function fillAgentDrafts(state: BudgetState): void {
+    for (const [name, row] of Object.entries(state.agents ?? {})) {
+      for (const w of WINDOWS) {
+        agentDraft[`${name}.${w}`] = row.caps[w] ? String(row.caps[w]) : "";
+      }
+    }
+  }
+
+  // Every agent with caps, every agent used today, and any added here: one row each, sorted.
+  // The assistant has its own scope above, so it is not listed as an agent here.
+  const agentNames = $derived(
+    [
+      ...new Set([
+        ...Object.keys(budget?.agents ?? {}),
+        ...Object.keys(budget?.by_agent ?? {}),
+        ...extraAgents,
+      ]),
+    ]
+      .filter((name) => name !== "assistant")
+      .sort(),
+  );
+
+  function agentCap(name: string, w: Window): number {
+    return budget?.agents?.[name]?.caps[w] ?? 0;
+  }
+
+  function agentUse(name: string, w: Window): number {
+    const row = budget?.agents?.[name];
+    if (row) return row.used[w];
+    return w === "daily" ? (budget?.by_agent?.[name] ?? 0) : 0;
+  }
+
+  function addAgentRow(): void {
+    const name = newAgent.trim();
+    if (name && !extraAgents.includes(name))
+      extraAgents = [...extraAgents, name];
+    newAgent = "";
+  }
+
+  // Saving an agent's caps: all zero removes them. The row is kept, with its use.
+  async function saveAgent(name: string): Promise<void> {
+    error = null;
+    const caps = {} as Caps;
+    for (const w of WINDOWS) {
+      const value = parseCap(agentDraft[`${name}.${w}`] ?? "");
+      if (value === null) {
+        error = "A cap is a whole number, or empty for no cap.";
+        return;
+      }
+      caps[w] = value;
+    }
+    try {
+      budget = await invoke<BudgetState>("sidecar_call", {
+        method: "set_agent_budget",
+        params: { agent: name, caps },
+      });
+      fillAgentDrafts(budget);
     } catch (cause) {
       error = String(cause);
     }
@@ -83,14 +153,24 @@
   }
 
   // The first cap reached, for the status line. The assistant also shows a card when it pauses.
+  // An agent past its own cap is paused too, so its line names the agent.
   const reached = $derived.by(() => {
     for (const key of ["app", "assistant"] as const) {
       const scope = scopeOf(key);
       const hit = scope && overrunOf(key, scope.caps, scope.used);
       if (hit) return hit;
     }
+    for (const [name, row] of Object.entries(budget?.agents ?? {})) {
+      const hit = overrunOf(`agent ${name}`, row.caps, row.used);
+      if (hit) return hit;
+    }
     return null;
   });
+
+  // "the assistant", "the whole app" or "agent kevin", as the status line reads it.
+  function scopeWords(scope: string): string {
+    return (LABELS as Record<string, string>)[scope]?.toLowerCase() ?? scope;
+  }
 
   // False until the first answer, so the loader shows and an empty list is not claimed too early.
   let loaded = $state(false);
@@ -105,7 +185,7 @@
   </p>
   {#if reached}
     <p class="error" role="status">
-      Paused: the {LABELS[reached.scope as "app" | "assistant"].toLowerCase()}
+      Paused: the {scopeWords(reached.scope)}
       {WINDOW_LABELS[reached.window]} cap is used ({usageLine(
         reached.used,
         reached.cap,
@@ -148,6 +228,59 @@
         {/each}
       </ul>
     {/if}
+    <h4>Agents</h4>
+    <p class="hint">
+      Each agent's own caps. A chat from an agent past one of its caps pauses
+      the same way. 0 or empty means no cap; all zero removes them.
+    </p>
+    {#each agentNames as name (name)}
+      <div class="budget-scope">
+        <p class="muted">
+          {name}: today {usageLine(
+            agentUse(name, "daily"),
+            agentCap(name, "daily"),
+          )}
+        </p>
+        <div class="row">
+          {#each WINDOWS as w (w)}
+            <label>
+              {WINDOW_LABELS[w]}
+              <input
+                type="text"
+                inputmode="numeric"
+                size="8"
+                aria-label={`${name} ${WINDOW_LABELS[w]} cap`}
+                bind:value={agentDraft[`${name}.${w}`]}
+              />
+              <small class="muted"
+                >{agentUse(name, w).toLocaleString("en-US")} used</small
+              >
+            </label>
+          {/each}
+          <button
+            type="button"
+            aria-label={`Save ${name} caps`}
+            onclick={() => void saveAgent(name)}>Save caps</button
+          >
+        </div>
+      </div>
+    {/each}
+    <form
+      class="row"
+      aria-label="Add an agent cap"
+      onsubmit={(event) => {
+        event.preventDefault();
+        addAgentRow();
+      }}
+    >
+      <input
+        type="text"
+        aria-label="Agent to cap"
+        placeholder="Agent id"
+        bind:value={newAgent}
+      />
+      <button type="submit" disabled={!newAgent.trim()}>Add agent row</button>
+    </form>
     <div class="row">
       <Button variant="primary" onclick={save}>Save caps</Button>
       <Button disabled={!budget.allowance && !reached} onclick={allowOne}

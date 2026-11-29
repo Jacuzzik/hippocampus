@@ -123,6 +123,22 @@ test("the budget has a 5-hour cap next to day, week and month", async ({
   await expect(dialog.getByLabel("Whole app day cap")).toHaveValue("200000");
 });
 
+test("an agent has its own caps and use in the budget, and says when it is paused", async ({
+  page,
+}) => {
+  await mockSidecar(page);
+  await page.goto("/");
+  await openControl(page);
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("tab", { name: "Budgets" }).click();
+  await expect(dialog.getByLabel("kevin day cap")).toHaveValue("5000");
+  await dialog.getByLabel("kevin day cap").fill("3000");
+  await dialog.getByRole("button", { name: "Save kevin caps" }).click();
+  await expect(
+    dialog.getByText("Paused: the agent kevin day cap is used"),
+  ).toBeVisible();
+});
+
 test("triggers show the network, the job count and that compaction is on", async ({
   page,
 }) => {
