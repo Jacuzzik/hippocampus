@@ -2,7 +2,8 @@
 
 Format 1, stable: {"format": 1, "updated": <epoch seconds>, "agents": [row, ...]} with each row
 {"id", "name", "status", "model", "context_percent", "inbox", "started", "last_output", "crashed",
-"breaker"}, where "breaker" is the circuit breaker's level: "healthy", "warn" or "tripped".
+"breaker", "stage"}, where "breaker" is the circuit breaker's level ("healthy", "warn" or "tripped") and
+"stage" its step on the ladder ("healthy", "steer", "constrain" or "stop").
 "status" is "working", "idle", "stopped" or "crashed"; times are epoch seconds or null. Keys and
 commands are never written. The file is rewritten only when a row changes, through a temporary file
 and a rename, so a reader never sees half a file.

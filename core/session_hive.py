@@ -26,6 +26,7 @@ from core.session_shared import (
 )
 
 FLEET_SECONDS = 15
+BREAKER_SENDER = "circuit breaker"
 
 
 class HivePart:
@@ -50,6 +51,7 @@ class HivePart:
         rows = self.fleet_rows()
         for row in rows:
             row["breaker"] = self.breakers.get(row["id"], {}).get("level", "healthy")
+            row["stage"] = self.breakers.get(row["id"], {}).get("stage", "healthy")
         return {
             "path": str(self.hive_path / fleet.NAME),
             "requests": str(self.hive_path / file_requests.FOLDER),
@@ -57,26 +59,89 @@ class HivePart:
             "agents": rows,
         }
 
+    def _agent_tokens(self, folders: dict[str, str], agent: str, now: float) -> int | None:
+        """This month's tokens in the agent's folder, read at most every TOKENS_EVERY_S seconds."""
+        folder = folders.get(agent)
+        if folder is None:
+            return None
+        at, total = self.breaker_tokens.get(agent, (0.0, 0))
+        if now - at >= breaker.TOKENS_EVERY_S:
+            total = cli_sessions.folder_tokens(folder)
+            self.breaker_tokens[agent] = (now, total)
+        return total
+
+    def _escalate(self, row: dict[str, Any], found: dict[str, Any], stage: str) -> None:
+        """Tell the agent and the user when the breaker moves to constrain or stop. Steer is the
+        line typed into the terminal, so it needs no message."""
+        agent = row["id"]
+        name = str(row.get("name") or agent)
+        why = "; ".join(r["text"] for r in found["reasons"] if r["tripped"])
+        if stage == "constrain":
+            inbox.send(
+                self.hive_path,
+                BREAKER_SENDER,
+                agent,
+                "Circuit breaker: constrained",
+                f"{why}\nMake no new file changes or commands. Write one line on what is blocking you,"
+                " then wait for the user.",
+                priority="urgent",
+            )
+        if stage == "stop":
+            if row["status"] in ("working", "idle"):
+                self.terminals.stop(agent)
+            note = "The run was stopped; the user can start it again."
+        else:
+            note = "Open the Monitor tab to see why."
+        inbox.send(
+            self.hive_path,
+            BREAKER_SENDER,
+            inbox.USER,
+            f"Circuit breaker: {name} is at {stage}",
+            f"{why}\n{note}",
+        )
+        self.note("budget", text=f"circuit breaker moved {agent} to {stage}: {why}")
+        self.alert(f"Circuit breaker: {name} is at {stage}", why)
+        self.changed("inbox")
+
     def _check_breakers(self, rows: list[dict[str, Any]]) -> None:
-        """Assess each running agent and steer a tripped one, once per reason per cooldown."""
+        """Assess each running agent, move it up the ladder (steer, constrain, stop) while it stays
+        tripped, and steer a tripped one, once per reason per cooldown."""
         crashes = crash_log.recent(self.storage, 200)
         now = time.time()
+        folders = {
+            str(a["id"]): str(a["folder"])
+            for a in added_agents.load(self.agents_path)
+            if a.get("id") and a.get("folder")
+        }
         seen: dict[str, dict[str, Any]] = {}
         for row in rows:
             agent = row["id"]
-            if row["status"] not in ("working", "idle"):
-                found = breaker.assess(agent, [], None, crashes)
-            else:
+            running = row["status"] in ("working", "idle")
+            if running:
                 found = breaker.assess(
-                    agent, cli_sessions.tool_trace(agent, 20), row["context_percent"], crashes
+                    agent,
+                    cli_sessions.tool_trace(agent, 20),
+                    row["context_percent"],
+                    crashes,
+                    tokens=self._agent_tokens(folders, agent, now),
                 )
+            else:
+                found = breaker.assess(agent, [], None, crashes)
+            tripped = any(reason["tripped"] for reason in found["reasons"])
+            prev, since = self.breaker_stage.get(agent, ("healthy", now))
+            stage = breaker.next_stage(prev, tripped and running, since, now)
+            if stage != prev:
+                self.breaker_stage[agent] = (stage, now)
+                if stage != "steer":
+                    self._escalate(row, found, stage)
+            found["stage"] = stage
             seen[agent] = found
             for reason in found["reasons"]:
                 key = (agent, reason["kind"])
                 line = breaker.steer_text(reason, COMPACT_PROMPT.format(agent=agent))
                 if line is None or now - self.breaker_sent.get(key, 0.0) < breaker.COOLDOWN_S:
                     continue
-                if row["status"] not in ("working", "idle"):
+                if not running:
                     continue
                 self.breaker_sent[key] = now
                 try:
@@ -152,6 +217,7 @@ class HivePart:
             logging.exception("Could not check the circuit breakers")
         for row in rows:
             row["breaker"] = self.breakers.get(row["id"], {}).get("level", "healthy")
+            row["stage"] = self.breakers.get(row["id"], {}).get("stage", "healthy")
         try:
             fleet.write(self.hive_path, rows, now)
         except OSError:

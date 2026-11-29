@@ -335,7 +335,8 @@ METHODS: dict[str, Method] = {
     "helpers": _m("Short-lived helper jobs."),
     "start_helper": _m("Start a helper job."),
     "breakers": _m(
-        "The circuit breaker's last check of each agent: healthy, warn or tripped, and why."
+        "The circuit breaker's last check of each agent: healthy, warn or tripped, its stage (healthy,"
+        " steer, constrain or stop) and why."
     ),
     "fleet": _m("Every agent's status, model, context use and inbox backlog, as in fleet.json."),
     "webhooks": _m("Saved webhooks."),

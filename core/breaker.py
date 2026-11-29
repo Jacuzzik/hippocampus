@@ -1,5 +1,5 @@
-"""The circuit breaker (7.21): watches each running agent for a loop, a run of failures, a full context
-or repeated crashes, and steers it once instead of letting it spend tokens going round.
+"""The circuit breaker (7.21): watches each running agent for a loop, a run of failures, a full context,
+repeated crashes or too many tokens, and escalates instead of letting it spend tokens going round.
 
 `assess` is a pure function of what the app can already see: the agent's recent tool calls (newest
 first, from its session file), its context use and its recent crashes. It answers a level, "healthy",
@@ -20,6 +20,12 @@ CONTEXT_TRIP = 92
 CRASH_WINDOW_S = 15 * 60
 CRASH_TRIP = 3
 COOLDOWN_S = 10 * 60
+# Tokens this month in the agent's folder: a default the owner can change.
+TOKEN_WARN = 10_000_000
+TOKEN_TRIP = 20_000_000
+TOKENS_EVERY_S = 10 * 60  # the transcripts are read at most this often
+# The ladder: each stage is the next step after a trip that has lasted one cooldown.
+STAGES = ("healthy", "steer", "constrain", "stop")
 
 STEER = {
     "looping": (
@@ -29,6 +35,10 @@ STEER = {
     "failing": (
         "Circuit breaker: {n} of your last {window} tool calls failed. Stop and read the errors,"
         " say in one line what is going wrong, then change approach instead of retrying."
+    ),
+    "spending": (
+        "Circuit breaker: this folder has used {n} tokens this month. Keep answers short, stop long"
+        " runs, and say in one line what is left to do."
     ),
 }
 
@@ -68,6 +78,7 @@ def assess(
     context: int | None,
     crash_rows: list[dict[str, Any]],
     now: datetime | None = None,
+    tokens: int | None = None,
 ) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     reasons: list[dict[str, Any]] = []
@@ -99,7 +110,21 @@ def assess(
     crashes = _crashes(crash_rows, agent, now)
     if crashes >= CRASH_TRIP:
         add("crashing", True, f"It crashed {crashes} times in 15 minutes.", n=crashes)
+    if tokens is not None and tokens >= TOKEN_WARN:
+        add("spending", tokens >= TOKEN_TRIP, f"{tokens:,} tokens this month.", n=tokens)
     return {"agent": agent, "level": level, "reasons": reasons}
+
+
+def next_stage(stage: str, tripped: bool, since: float, now: float) -> str:
+    """The stage after one check. Healthy when nothing is tripped; a trip starts at steer; a trip that
+    lasts one cooldown moves up one stage (steer, constrain, stop), and stop is the last."""
+    if not tripped:
+        return "healthy"
+    if stage not in STAGES or stage == "healthy":
+        return "steer"
+    if now - since < COOLDOWN_S:
+        return stage
+    return STAGES[min(STAGES.index(stage) + 1, len(STAGES) - 1)]
 
 
 def steer_text(reason: dict[str, Any], compact_prompt: str) -> str | None:

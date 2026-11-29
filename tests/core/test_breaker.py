@@ -89,3 +89,51 @@ def test_desktop_alerts_go_out_for_something_new_only(tmp_path: Path) -> None:
     events.clear()
     session._alert_new()
     assert [e for e in events if e.get("event") == "alert"] == []
+
+
+def test_a_trip_climbs_steer_constrain_stop_one_cooldown_at_a_time() -> None:
+    t0 = NOW.timestamp()
+    gap = breaker.COOLDOWN_S
+    assert breaker.next_stage("healthy", True, t0, t0) == "steer"
+    assert breaker.next_stage("steer", True, t0, t0 + gap - 1) == "steer"
+    assert breaker.next_stage("steer", True, t0, t0 + gap) == "constrain"
+    assert breaker.next_stage("constrain", True, t0, t0 + gap) == "stop"
+    assert breaker.next_stage("stop", True, t0, t0 + 9 * gap) == "stop"
+    assert breaker.next_stage("stop", False, t0, t0 + gap) == "healthy"
+
+
+def test_tokens_this_month_warn_then_trip() -> None:
+    warn = breaker.assess("a", [], None, [], NOW, tokens=breaker.TOKEN_WARN)
+    assert warn["level"] == "warn" and warn["reasons"][0]["kind"] == "spending"
+    trip = breaker.assess("a", [], None, [], NOW, tokens=breaker.TOKEN_TRIP)
+    assert trip["level"] == "tripped"
+    assert breaker.steer_text(trip["reasons"][0], "/compact") is not None
+    assert breaker.assess("a", [], None, [], NOW, tokens=5)["level"] == "healthy"
+
+
+def test_a_stuck_agent_is_constrained_by_message_then_stopped(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    from core import inbox
+
+    session = sidecar.Session(tmp_path, Settings())
+    stopped: list[str] = []
+    monkeypatch.setattr(session.terminals, "send_line", lambda a, t: None)
+    monkeypatch.setattr(session.terminals, "stop", lambda a: stopped.append(a))
+    monkeypatch.setattr(sidecar.cli_sessions, "tool_trace", lambda agent, limit: _calls(6))
+    row = {"id": "hippoherman", "status": "working", "context_percent": 10}
+    session._check_breakers([row])
+    assert session.breakers["hippoherman"]["stage"] == "steer"
+    session.breaker_stage["hippoherman"] = ("steer", 0.0)  # a trip that has lasted a cooldown
+    session._check_breakers([row])
+    assert session.breakers["hippoherman"]["stage"] == "constrain"
+    to_agent = inbox.pending(session.hive_path, "hippoherman")
+    assert any("constrained" in m["subject"] for _, m in to_agent)
+    session.breaker_stage["hippoherman"] = ("constrain", 0.0)
+    session._check_breakers([row])
+    assert session.breakers["hippoherman"]["stage"] == "stop"
+    assert stopped == ["hippoherman"]
+    to_user = inbox.pending(session.hive_path, inbox.USER)
+    assert any("is at stop" in m["subject"] for _, m in to_user)
+    rows = session.dispatch({"method": "fleet"})["agents"]
+    assert rows[0]["stage"] == "stop"

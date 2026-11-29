@@ -192,6 +192,9 @@ class Session(
         # The circuit breaker: the last assessment of each agent, and when each reason last steered it.
         self.breakers: dict[str, dict[str, Any]] = {}
         self.breaker_sent: dict[tuple[str, str], float] = {}
+        # The stage each agent is at and when it got there, and the monthly token count read lately.
+        self.breaker_stage: dict[str, tuple[str, float]] = {}
+        self.breaker_tokens: dict[str, tuple[float, int]] = {}
         # Every agent gets its start-up inbox file when the app starts, whether or not its terminal is open.
         self._write_all_inboxes()
         threading.Thread(target=self._deliver_loop, daemon=True).start()
