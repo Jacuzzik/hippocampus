@@ -18,6 +18,34 @@
   let error = $state<string | null>(null);
   const on = $derived(jobs.filter((job) => job.enabled).length);
 
+  // The known kinds a new job can be. A new job starts switched off.
+  const KINDS = [
+    { id: "link_check", label: "Link check" },
+    { id: "daily_brief", label: "Daily brief" },
+  ];
+  let newName = $state("");
+  let newKind = $state("link_check");
+  let newDays = $state("7");
+
+  async function addJob(): Promise<void> {
+    error = null;
+    const days = Number(newDays);
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      error = "Repeat must be a whole number of days, 1 to 365.";
+      return;
+    }
+    try {
+      const result = await invoke<{ jobs: Job[] }>("sidecar_call", {
+        method: "add_job",
+        params: { name: newName.trim(), kind: newKind, every_days: days },
+      });
+      jobs = result.jobs;
+      newName = "";
+    } catch (cause) {
+      error = String(cause);
+    }
+  }
+
   async function load(): Promise<void> {
     try {
       jobs = (await invoke<{ jobs: Job[] }>("sidecar_call", { method: "jobs" }))
@@ -74,6 +102,39 @@
     the activity log.
   </p>
   {#if !loaded}<Loading what="the scheduled jobs" rows={1} />{/if}
+  <form
+    class="row add-job"
+    aria-label="Add a scheduled job"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void addJob();
+    }}
+  >
+    <input
+      type="text"
+      aria-label="New job name"
+      placeholder="Job name"
+      maxlength="60"
+      bind:value={newName}
+    />
+    <select aria-label="New job kind" bind:value={newKind}>
+      {#each KINDS as kind (kind.id)}<option value={kind.id}
+          >{kind.label}</option
+        >{/each}
+    </select>
+    <label>
+      every
+      <input
+        type="text"
+        inputmode="numeric"
+        size="3"
+        aria-label="New job interval in days"
+        bind:value={newDays}
+      />
+      days
+    </label>
+    <button type="submit" disabled={!newName.trim()}>Add job</button>
+  </form>
   <ul aria-label="Scheduled jobs">
     {#each jobs as job (job.id)}
       <li class="row">

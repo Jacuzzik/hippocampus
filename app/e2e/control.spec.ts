@@ -404,6 +404,34 @@ test("a scheduled job can be run now and shows its result and new last-run time"
   await expect(list).toContainText("last 2026-11-15 09:00");
 });
 
+test("a scheduled job can be added from the Work tab, and starts switched off", async ({
+  page,
+}) => {
+  await mockSidecar(page);
+  await page.goto("/");
+  await openControl(page);
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("tab", { name: "Work" }).click();
+  const list = dialog.getByRole("list", { name: "Scheduled jobs" });
+  await dialog.getByRole("textbox", { name: "New job name" }).fill("Desk tidy");
+  await dialog
+    .getByRole("combobox", { name: "New job kind" })
+    .selectOption("daily_brief");
+  await dialog
+    .getByRole("textbox", { name: "New job interval in days" })
+    .fill("0");
+  await dialog.getByRole("button", { name: "Add job" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("1 to 365");
+  await dialog
+    .getByRole("textbox", { name: "New job interval in days" })
+    .fill("3");
+  await dialog.getByRole("button", { name: "Add job" }).click();
+  await expect(list).toContainText("Desk tidy");
+  await expect(
+    list.getByRole("checkbox", { name: /Desk tidy/ }),
+  ).not.toBeChecked();
+});
+
 test("a custom command agent saves its command and autonomy (7.02, 7.20)", async ({
   page,
 }) => {

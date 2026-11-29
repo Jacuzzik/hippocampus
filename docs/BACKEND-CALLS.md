@@ -61,7 +61,7 @@ A name the file builds at run time is not listed.
 | `ui/settings/DictationSection.svelte` | `dictation_set`, `dictation_start`, `dictation_state`, `dictation_stop` | yes |
 | `ui/settings/DispatchSection.svelte` | `start_helper`, `task_send` | yes |
 | `ui/settings/HelpersSection.svelte` | `helpers`, `start_helper` | yes |
-| `ui/settings/JobsSection.svelte` | `jobs`, `run_job`, `set_job` | yes |
+| `ui/settings/JobsSection.svelte` | `add_job`, `jobs`, `run_job`, `set_job` | yes |
 | `ui/settings/KeysSection.svelte` | `clear_key`, `keys`, `local_status`, `save_key`, `set_local_server` | yes |
 | `ui/settings/MeaningSection.svelte` | `semantic_build`, `semantic_search`, `semantic_state` | yes |
 | `ui/settings/MemorySection.svelte` | `memory_search`, `memory_status` | yes |

@@ -2247,6 +2247,19 @@ export async function mockSidecar(
             return { connectors: connectorRows };
           case "jobs":
             return { jobs: jobRows };
+          case "add_job": {
+            const name = String(args.params?.name ?? "").trim();
+            if (!name) throw new Error("the job needs a name");
+            jobRows.push({
+              id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+              name,
+              kind: String(args.params?.kind),
+              every_days: Number(args.params?.every_days),
+              enabled: false,
+              last_run: "",
+            });
+            return { jobs: jobRows };
+          }
           case "set_job": {
             const [job] = jobRows;
             if (!job) throw new Error("mock: no job");
