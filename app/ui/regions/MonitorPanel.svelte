@@ -217,10 +217,17 @@
   });
 
   // The circuit breaker's last check of each agent (7.21): shown on a card only when it is not healthy.
+  // level: the check's own reading. stage: its step on the ladder (healthy, steer, constrain, stop).
   type Breaker = {
     agent: string;
     level: "healthy" | "warn" | "tripped";
+    stage?: "healthy" | "steer" | "constrain" | "stop";
     reasons: { kind: string; tripped: boolean; text: string }[];
+  };
+  const STAGE_LABEL: Record<string, string> = {
+    steer: "steering",
+    constrain: "constrained",
+    stop: "stopped",
   };
   let breakers = $state<Record<string, Breaker>>({});
   function loadBreakers(): void {
@@ -275,9 +282,11 @@
 
 {#snippet breakerLine(id: string)}
   {@const found = breakers[id]}
-  {#if found && found.level !== "healthy"}
-    <p class="breaker {found.level}" role="status">
-      Circuit breaker {found.level === "tripped" ? "tripped" : "warning"}:
+  {#if found && (found.stage ?? found.level) !== "healthy"}
+    {@const stage =
+      found.stage ?? (found.level === "tripped" ? "steer" : "healthy")}
+    <p class="breaker {stage}" role="status">
+      Circuit breaker {STAGE_LABEL[stage] ?? "warning"}:
       {found.reasons.map((r) => r.text).join(" ")}
     </p>
   {/if}
@@ -679,7 +688,8 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
   }
-  .breaker.tripped {
+  .breaker.constrain,
+  .breaker.stop {
     border-color: var(--color-danger);
   }
 

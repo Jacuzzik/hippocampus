@@ -286,6 +286,7 @@ test("a tripped circuit breaker shows on the agent's Monitor card", async ({
       {
         agent: "hippoherman",
         level: "tripped",
+        stage: "constrain",
         reasons: [
           {
             kind: "looping",
@@ -300,5 +301,7 @@ test("a tripped circuit breaker shows on the agent's Monitor card", async ({
   const region = page.getByRole("region", { name: "Monitor" });
   await expect(
     region.getByRole("status").filter({ hasText: "Circuit breaker" }),
-  ).toContainText("Circuit breaker tripped: The same call 5 times in a row.");
+  ).toContainText(
+    "Circuit breaker constrained: The same call 5 times in a row.",
+  );
 });
