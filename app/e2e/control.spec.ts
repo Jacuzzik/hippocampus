@@ -158,6 +158,7 @@ test("add an agent stops at each step until it is answered", async ({
   await add.getByRole("button", { name: "Next" }).click();
   await expect(add.getByRole("alert")).toHaveText("Give the agent a name.");
   await add.getByRole("textbox", { name: "Name", exact: true }).fill("Ada");
+  await add.getByRole("radio", { name: "graph-1" }).click();
   await add.getByRole("button", { name: "Next" }).click();
 
   // The folder step: nothing is chosen yet, then a new folder is made inside workspaces.
@@ -167,6 +168,9 @@ test("add an agent stops at each step until it is answered", async ({
   );
   await add.getByLabel("New folder inside workspaces").fill("ada");
   await add.getByRole("button", { name: "Create folder" }).click();
+  await expect(
+    add.getByRole("checkbox", { name: /own git worktree/i }),
+  ).not.toBeChecked();
   await add.getByRole("button", { name: "Next" }).click();
 
   // The engine step: no key is saved, and a model has to be picked.
@@ -185,6 +189,11 @@ test("add an agent stops at each step until it is answered", async ({
   await add.getByRole("button", { name: "Spawn" }).click();
   await expect(add).toHaveCount(0);
   await expect(page.getByLabel("Agents").getByText("Ada")).toBeVisible();
+  // The card shows the goal and the colour the user picked.
+  await expect(
+    page.getByLabel("Agents").getByText("Tidy the inbox notes"),
+  ).toBeVisible();
+  await expect(page.locator("[data-agent] .colour-dot")).toHaveCount(1);
 });
 
 test("the engine is ready once a Claude key is saved", async ({ page }) => {

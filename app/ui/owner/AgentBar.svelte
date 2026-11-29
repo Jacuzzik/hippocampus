@@ -648,7 +648,16 @@
           class="face"
         />
         <span class="text">
-          <span class="head"><b>{agent.name}</b></span>
+          <span class="head">
+            {#if agent.colour}<i
+                class="colour-dot"
+                style:background-color="var({agent.colour})"
+              ></i>{/if}
+            <b>{agent.name}</b>
+          </span>
+          {#if agent.goal}<span class="goal" title={agent.goal}
+              >{agent.goal}</span
+            >{/if}
           <span class="row">
             <span class="val provider-line">
               {#if providerOf(agent.id, agent.provider).logo}<span
@@ -1108,6 +1117,24 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
+  }
+
+  /* The agent's colour, a small dot before its name. */
+  .colour-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  /* The agent's goal, one line, full text on hover. */
+  .goal {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
   }
 
   .badge {

@@ -32,7 +32,7 @@ A name the file builds at run time is not listed.
 | `ui/owner/AgentPanel.svelte` | `agent_pins`, `agent_worktree`, `git_status`, `handoff`, `inbox`, `open_folder`, `open_link`, `remote_status`, `terminal_input`, `terminal_stop`, `terminal_traces` | yes |
 | `ui/owner/CodeEditor.svelte` | `editor_commit`, `editor_compare`, `editor_diff`, `editor_git`, `editor_history`, `editor_read`, `editor_replace`, `editor_save`, `editor_search`, `editor_tree` | yes |
 | `ui/owner/McpServers.svelte` | `mcp_add`, `mcp_remove`, `mcp_servers` | yes |
-| `ui/owner/addedAgents.svelte.ts` | `agent_session`, `agents`, `save_agents` | yes |
+| `ui/owner/addedAgents.svelte.ts` | `agent_session`, `agent_worktree`, `agents`, `save_agents` | yes |
 | `ui/regions/ActivityPanel.svelte` | `activity` | yes |
 | `ui/regions/GraphRegion.svelte` | `system` | yes |
 | `ui/regions/HistoryPanel.svelte` | `activity` | yes |

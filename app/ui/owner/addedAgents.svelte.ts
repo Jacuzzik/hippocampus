@@ -129,17 +129,43 @@ export function addAgent(draft: AgentDraft): SavedAgent {
     method: "agent_session",
     params: { agent: agent.id, folder: agent.folder },
   }).then(
-    (result) => {
+    async (result) => {
       if (result.folder && result.folder !== agent.folder)
         setAddedAgents(
           addedAgents.list.map((a) =>
             a.id === agent.id ? { ...a, folder: result.folder ?? a.folder } : a,
           ),
         );
+      // "Own git worktree" in the add dialog: the sidecar reads the agent from the list saved above.
+      if (agent.isolation) await moveToWorktree(agent.id);
     },
     (cause) => report("Could not create the agent's session or folder", cause),
   );
   return agent;
+}
+
+async function moveToWorktree(id: string): Promise<void> {
+  try {
+    const answer = await invoke<{ agent: SavedAgent }>("sidecar_call", {
+      method: "agent_worktree",
+      params: { agent: id, on: true },
+    });
+    const next = answer.agent;
+    setAddedAgents(
+      addedAgents.list.map((a) =>
+        a.id === id
+          ? {
+              ...a,
+              folder: next.folder,
+              worktree_of: next.worktree_of,
+              branch: next.branch,
+            }
+          : a,
+      ),
+    );
+  } catch (cause) {
+    report("Could not move the agent into its own worktree", cause);
+  }
 }
 
 export function setAddedAgents(list: SavedAgent[]): void {

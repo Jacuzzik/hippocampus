@@ -12,6 +12,7 @@
     AUTONOMY_LEVELS,
     AGENT_TEMPLATES,
     AGENT_STEPS,
+    AGENT_COLOURS,
     AVATARS,
     CARD_FACES,
     providerLogo,
@@ -37,6 +38,8 @@
       description: "",
       goal: "",
       autonomy: "full",
+      colour: "",
+      isolation: false,
     };
   }
 
@@ -229,6 +232,24 @@
         {/each}
       </div>
     </fieldset>
+    <fieldset class="picker">
+      <legend>Colour</legend>
+      <div class="choice" role="radiogroup" aria-label="Colour">
+        {#each AGENT_COLOURS as colour (colour)}
+          <button
+            type="button"
+            role="radio"
+            class="swatch"
+            aria-label={colour.replace("--color-", "")}
+            aria-checked={draft.colour === colour}
+            class:on={draft.colour === colour}
+            style:background-color="var({colour})"
+            onclick={() =>
+              (draft.colour = draft.colour === colour ? "" : colour)}
+          ></button>
+        {/each}
+      </div>
+    </fieldset>
   {:else if step === 1}
     <div class="choice" role="radiogroup" aria-label="Folder">
       <button
@@ -272,6 +293,10 @@
           {workspaceError}
         </p>{/if}
     {/if}
+    <label class="check">
+      <input type="checkbox" bind:checked={draft.isolation} />
+      Own git worktree: work on a separate branch in its own folder
+    </label>
   {:else if step === 2}
     <div class="field">
       <span>Provider</span>
@@ -422,6 +447,28 @@
   .face-pick.on {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
+  }
+
+  /* A colour swatch: a filled round chip, ringed when chosen. */
+  .choice button.swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    padding: 0;
+  }
+
+  .choice button.swatch.on,
+  .choice button.swatch[aria-checked="true"] {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
   }
 
   .choice {

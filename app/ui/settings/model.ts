@@ -545,6 +545,17 @@ export const AGENT_TEMPLATES = [
 ] as const;
 
 /** What the add-agent form collects. Empty strings are not yet answered. */
+// Colours an agent card can take: the graph palette tokens (design/tokens.json), by CSS variable name.
+export const AGENT_COLOURS = [
+  "--color-graph-1",
+  "--color-graph-2",
+  "--color-graph-3",
+  "--color-graph-4",
+  "--color-graph-5",
+  "--color-graph-6",
+  "--color-graph-7",
+] as const;
+
 export interface AgentDraft {
   name: string;
   character: string;
@@ -555,6 +566,10 @@ export interface AgentDraft {
   description: string;
   goal: string;
   autonomy?: Autonomy;
+  /** One of AGENT_COLOURS, or empty for no colour. */
+  colour?: string;
+  /** Start the agent in its own git worktree when it is set up. */
+  isolation?: boolean;
 }
 
 /** The first problem with a step, or null when the step can be left. */
