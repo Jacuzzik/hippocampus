@@ -58,6 +58,8 @@ class Settings:
     # Off: only the main agent has a (fenced) shell, as before. On by default (D.09: the owner wants a loose
     # sandbox that still never lets an agent change the app).
     agent_shell: bool = True
+    # Optional local telemetry: off by default, kept in one local file, never sent (core/telemetry.py).
+    telemetry: bool = False
     # Seconds between two rounds of moving agent messages into inboxes and typing them into terminals.
     delivery_seconds: int = 3
 
@@ -163,6 +165,12 @@ SCHEMA: tuple[dict[str, object], ...] = (
         "type": "bool",
         "default": True,
         "help": "Give every agent a fenced shell in the sandbox.",
+    },
+    {
+        "key": "telemetry.enabled",
+        "type": "bool",
+        "default": False,
+        "help": "Keep local usage events in telemetry.jsonl. Off by default; nothing is sent anywhere.",
     },
 )
 SCHEMA_KEYS = frozenset(str(row["key"]) for row in SCHEMA)
@@ -311,6 +319,9 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
     agent_shell = data.get("agents", {}).get("shell", defaults.agent_shell)
     if not isinstance(agent_shell, bool):
         raise ValueError("agents.shell must be true or false")
+    telemetry = data.get("telemetry", {}).get("enabled", defaults.telemetry)
+    if not isinstance(telemetry, bool):
+        raise ValueError("telemetry.enabled must be true or false")
     delivery = data.get("inbox", {}).get("delivery_seconds", defaults.delivery_seconds)
     _in_range("inbox.delivery_seconds", delivery)
     return Settings(
@@ -328,6 +339,7 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
         assistant_budget=_caps(budget.get("assistant"), "budget.assistant"),
         memory_max_bytes=memory_limit,
         agent_shell=agent_shell,
+        telemetry=telemetry,
     )
 
 
@@ -430,6 +442,18 @@ def save_network_mode(mode: str, path: Path = SETTINGS_PATH) -> None:
     if mode not in NETWORK_MODES:
         raise ValueError(f"network mode must be one of: {', '.join(NETWORK_MODES)}")
     _write(path, _replace_sections(_read(path), ("[network]",), [f'[network]\nmode = "{mode}"']))
+
+
+def save_telemetry(on: bool, path: Path = SETTINGS_PATH) -> None:
+    """Write `[telemetry] enabled` to the settings file, keeping the rest."""
+    if not isinstance(on, bool):
+        raise ValueError("telemetry.enabled must be true or false")
+    _write(
+        path,
+        _replace_sections(
+            _read(path), ("[telemetry]",), [f"[telemetry]\nenabled = {'true' if on else 'false'}"]
+        ),
+    )
 
 
 def save_agent_shell(on: bool, path: Path = SETTINGS_PATH) -> None:

@@ -16,6 +16,7 @@ from core import (
     fleet,
     inbox,
     startup_inbox,
+    telemetry,
 )
 from core.session_shared import (
     COMPACT_PROMPT,
@@ -132,6 +133,14 @@ class HivePart:
             stage = breaker.next_stage(prev, tripped and running, since, now)
             if stage != prev:
                 self.breaker_stage[agent] = (stage, now)
+                kinds = ",".join(r["kind"] for r in found["reasons"] if r["tripped"]) or "none"
+                telemetry.record(
+                    self.storage,
+                    self.settings.telemetry,
+                    "breaker_stage",
+                    stage=stage,
+                    reasons=kinds,
+                )
                 if stage != "steer":
                     self._escalate(row, found, stage)
             found["stage"] = stage

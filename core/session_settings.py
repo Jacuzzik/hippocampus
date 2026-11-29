@@ -16,6 +16,7 @@ from core import (
     doctor,
     safe_write,
     sandbox,
+    telemetry,
 )
 from core.settings import (
     NUMBER_FIELDS,
@@ -25,6 +26,7 @@ from core.settings import (
     load_settings,
     save_agent_shell,
     save_number,
+    save_telemetry,
 )
 from core.terminal import sandbox_for
 
@@ -210,6 +212,23 @@ class SettingsPart:
         self.settings = replace(self.settings, **{NUMBER_FIELDS[key]: number})
         self.note("setting", text=f"{key} set to {number}")
         return {"key": key, "value": number}
+
+    def telemetry_state(self) -> dict[str, Any]:
+        """Whether local telemetry is on, where its file is, and what it records (7.31)."""
+        return {
+            "enabled": self.settings.telemetry,
+            "path": str(telemetry.path(self.storage)),
+            "what": telemetry.WHAT,
+        }
+
+    def set_telemetry(self, request: dict[str, Any]) -> dict[str, Any]:
+        on = request.get("on")
+        if not isinstance(on, bool):
+            raise ValueError('"set_telemetry" needs "on": true or false')
+        save_telemetry(on, self.settings_path)
+        self.settings = replace(self.settings, telemetry=on)
+        self.note("setting", text=f"local telemetry turned {'on' if on else 'off'}")
+        return self.telemetry_state()
 
     def set_agent_shell(self, request: dict[str, Any]) -> dict[str, Any]:
         on = request.get("on")

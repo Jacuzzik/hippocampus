@@ -115,6 +115,8 @@ METHODS: dict[str, Method] = {
     "budget": _m("Token use against the budgets."),
     "budget_allow": _m("Let a paused budget continue."),
     "set_agent_shell": _m("Turn the fenced shell for every agent on or off."),
+    "telemetry": _m("Whether local telemetry is on, its file and what it records."),
+    "set_telemetry": _m("Turn local telemetry on or off. Nothing is sent anywhere."),
     "set_number": _m(
         "Change one whole-number setting.",
         ("key", 'the "key" of a setting'),
