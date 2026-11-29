@@ -57,3 +57,35 @@ def test_unknown_or_unsafe_id_is_refused(tmp_path: Path) -> None:
         store.update("../secret", {"body": "x"}, by="owner")
     with pytest.raises(ValueError):
         store.update("0" * 32, {"body": "x"}, by="owner")
+
+
+def test_card_with_open_dependency_cannot_move_to_doing(tmp_path: Path) -> None:
+    store = CardStore(tmp_path / "cards")
+    first = store.create("Schema", "text", "owner")
+    second = store.create("Importer", "text", "owner")
+    store.update(second["id"], {"depends_on": [first["id"]]}, "owner")
+    with pytest.raises(ValueError, match="waits on open cards"):
+        store.update(second["id"], {"status": "doing"}, "owner")
+    store.update(first["id"], {"status": "done"}, "owner")
+    assert store.update(second["id"], {"status": "doing"}, "owner")["status"] == "doing"
+
+
+def test_dependency_must_exist_and_cannot_loop(tmp_path: Path) -> None:
+    store = CardStore(tmp_path / "cards")
+    a = store.create("A", "text", "owner")
+    b = store.create("B", "text", "owner")
+    with pytest.raises(ValueError, match="no card"):
+        store.update(a["id"], {"depends_on": ["nosuchcard"]}, "owner")
+    with pytest.raises(ValueError, match="itself"):
+        store.update(a["id"], {"depends_on": [a["id"]]}, "owner")
+    store.update(a["id"], {"depends_on": [b["id"]]}, "owner")
+    with pytest.raises(ValueError, match="loop"):
+        store.update(b["id"], {"depends_on": [a["id"]]}, "owner")
+
+
+def test_status_must_be_a_board_column(tmp_path: Path) -> None:
+    store = CardStore(tmp_path / "cards")
+    card = store.create("A", "text", "owner")
+    with pytest.raises(ValueError, match="must be one of"):
+        store.update(card["id"], {"status": "later"}, "owner")
+    assert store.create("B", "text", "owner")["status"] == "todo"

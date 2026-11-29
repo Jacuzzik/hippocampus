@@ -399,7 +399,11 @@ class Session(
 
     def card_update(self, request: dict[str, Any]) -> dict[str, Any]:
         # Only the owner's screen sends "by": "owner"; agents will send their own id.
-        changes = {k: request[k] for k in ("title", "body", "locked") if k in request}
+        changes = {
+            k: request[k]
+            for k in ("title", "body", "locked", "status", "depends_on")
+            if k in request
+        }
         by = "owner" if request.get("by", "owner") == "owner" else "agent"
         return {"card": self.cards.update(request.get("id"), changes, by)}
 
