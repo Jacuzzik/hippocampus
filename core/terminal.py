@@ -126,6 +126,7 @@ class Terminals:
         plugin_dirs: list[str] | None = None,
     ) -> dict[str, Any]:
         custom = provider == "custom"
+        folder = ensure_folder(folder, vault)
         if custom and not sandbox.available():
             # A custom command can be any program, so it runs only where the app folder stays read-only.
             raise RuntimeError(
@@ -217,8 +218,8 @@ class Terminals:
                         "TERM": "xterm-256color",
                         **provider_env(provider),
                     },
-                    # The agent's own folder is its working directory; a missing one falls back to the app's.
-                    cwd=folder if folder and os.path.isdir(folder) else None,
+                    # The agent's own folder is its working directory (made by ensure_folder before the start).
+                    cwd=folder or None,
                     start_new_session=True,
                     close_fds=True,
                 )
@@ -432,6 +433,14 @@ class Terminals:
             # A stop we asked for is not a failure: _pump shows no error line for it.
             self.stopping.add(agent)
             running[0].terminate()
+
+    def detach(self, agent: str) -> dict[str, Any]:
+        """Leaves the agent's CLI running with no window on it. Only stop ends a CLI; a later start reattaches to it."""
+        running = self.procs.get(agent)
+        alive = running is not None and running[0].poll() is None
+        if alive:
+            self._save(agent)
+        return {"running": alive}
 
     def remote_status(self, agent: str) -> dict[str, Any]:
         """Remote control (7.32), read back from the agent's own terminal: "connected" with the link
@@ -759,6 +768,23 @@ def _sandboxed(argv: list[str], agent: str, folder: str | None, vault: str | Non
         writable=writable,
         cwd=work,
     )
+
+
+def ensure_folder(folder: str | None, vault: str | None) -> str | None:
+    """The agent's working folder, made if it is missing. A relative name is made inside the vault.
+
+    Raises when it cannot be made: a CLI must never silently run in the app's own folder instead.
+    """
+    if not folder or not folder.strip():
+        return None
+    path = Path(folder.strip()).expanduser()
+    if not path.is_absolute():
+        path = (Path(vault) if vault else Path.home()) / path
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as cause:
+        raise RuntimeError(f"Could not create the agent's folder {path}: {cause}") from cause
+    return str(path.resolve())
 
 
 def _folder_in_app(folder: str | None, vault: str | None) -> bool:

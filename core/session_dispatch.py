@@ -90,6 +90,7 @@ class DispatchPart:
             "terminal_input": terminal("terminal_input"),
             "terminal_resize": terminal("terminal_resize"),
             "terminal_stop": terminal("terminal_stop"),
+            "terminal_detach": terminal("terminal_detach"),
             "git_status": self.git_status,
             "open_folder": self.open_folder,
             "chat_history": self.chat_history_load,

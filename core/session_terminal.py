@@ -85,6 +85,9 @@ class TerminalPart:
             self.terminals.write(agent, str(request.get("data") or ""))
         elif method == "terminal_resize":
             self.terminals.resize(agent, rows, cols)
+        elif method == "terminal_detach":
+            # Switching away from an agent's tab: its CLI keeps running, and terminal_start reattaches to it.
+            return self.terminals.detach(agent)
         else:
             self.terminals.stop(agent)
         return {"ok": True}
