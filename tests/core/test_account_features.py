@@ -154,17 +154,13 @@ def test_offline_says_so_and_changes_nothing(tmp_path: Path) -> None:
         acct.shares()
 
 
-def test_plan_is_free_unless_the_owner_set_supporter(tmp_path: Path) -> None:
-    """14.05: the plan comes from app_metadata, which only the owner can write."""
+def test_plan_stays_free_until_the_signed_record_check_exists(tmp_path: Path) -> None:
+    """14.05: a supporter plan needs the service's signed record. That check is blocked, so every
+    account is free, even when the token's app_metadata says supporter (it is not verified here)."""
     acct, service = make(tmp_path)
     sign_in(acct, service)
     assert acct.status()["plan"] == "free"
     service.user["app_metadata"] = {"plan": "supporter"}
-    acct.sign_out()
-    sign_in(acct, service)
-    assert acct.status()["plan"] == "supporter"
-    service.user["user_metadata"] = {"plan": "supporter"}  # a user cannot give themselves the plan
-    service.user.pop("app_metadata")
     acct.sign_out()
     sign_in(acct, service)
     assert acct.status()["plan"] == "free"
