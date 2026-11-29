@@ -3,6 +3,7 @@
   import Loading from "../controls/Loading.svelte";
   import { onMount } from "svelte";
   import { onChanged } from "../changed.ts";
+  import { every } from "../poll.ts";
   import { flagOn } from "../flags.svelte.ts";
   import { invoke } from "@tauri-apps/api/core";
   import Toggle from "../controls/Toggle.svelte";
@@ -47,7 +48,14 @@
   }
   onMount(() => {
     void load();
-    return flagOn("panelRefresh") ? onChanged("activity", load) : undefined;
+    const stopTimer = every(load, 5000);
+    const stopChanges = flagOn("panelRefresh")
+      ? onChanged("activity", load)
+      : undefined;
+    return () => {
+      stopTimer();
+      stopChanges?.();
+    };
   });
 
   const label = (row: Row) =>
