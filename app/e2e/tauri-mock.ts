@@ -299,6 +299,7 @@ export async function mockSidecar(
         },
       };
       let allowance = false;
+      let localServers: Record<string, string> = {};
       const activityRows = [
         {
           ts: "2026-10-27T09:12:04+00:00",
@@ -1021,6 +1022,24 @@ export async function mockSidecar(
             return { session: "mock-session" };
           case "provider_status":
             return { clis: [] };
+          case "set_local_server": {
+            const provider = String(args.params?.provider);
+            const address = String(args.params?.address ?? "").trim();
+            if (address && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(address))
+              throw new Error("Only addresses on this computer are accepted.");
+            localServers = {
+              ...Object.fromEntries(Object.entries(localServers).filter(([k]) => k !== provider)),
+              ...(address ? { [provider]: address } : {}),
+            };
+            return {
+              servers: { ...localServers },
+              local: [
+                { provider: "ollama", running: true },
+                { provider: "lmstudio", running: false },
+                { provider: "vllm", running: false },
+              ],
+            };
+          }
           case "local_status":
             return {
               servers: [

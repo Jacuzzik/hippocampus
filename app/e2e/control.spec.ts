@@ -327,6 +327,39 @@ test("local model servers show whether each answers, and can be checked again", 
   await expect(list.getByRole("listitem").nth(0)).toContainText("Answering");
 });
 
+test("a local model server address can be saved on this computer only", async ({
+  page,
+}) => {
+  await mockSidecar(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("tab", { name: "Models and keys" }).click();
+  const list = dialog.getByRole("list", { name: "Local model servers" });
+  await dialog
+    .getByRole("textbox", { name: "vLLM address" })
+    .fill("http://example.com:8000");
+  await list
+    .getByRole("listitem")
+    .nth(2)
+    .getByRole("button", { name: "Set address" })
+    .click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Only addresses on this computer",
+  );
+  await dialog
+    .getByRole("textbox", { name: "vLLM address" })
+    .fill("http://127.0.0.1:9000");
+  await list
+    .getByRole("listitem")
+    .nth(2)
+    .getByRole("button", { name: "Set address" })
+    .click();
+  await expect(list.getByRole("listitem").nth(2)).toContainText(
+    "http://127.0.0.1:9000",
+  );
+});
+
 test("a section whose answer fails shows the reason and a Try again button", async ({
   page,
 }) => {

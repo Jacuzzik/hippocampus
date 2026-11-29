@@ -16,12 +16,52 @@
 
   // Local model servers on this computer: each one's address and whether it answers now.
   const SERVERS = [
-    { id: "ollama", label: "Ollama", address: "http://127.0.0.1:11434" },
-    { id: "lmstudio", label: "LM Studio", address: "http://127.0.0.1:1234" },
-    { id: "vllm", label: "vLLM", address: "http://127.0.0.1:8000" },
+    {
+      id: "ollama",
+      label: "Ollama",
+      address: "http://127.0.0.1:11434",
+      editable: false,
+    },
+    {
+      id: "lmstudio",
+      label: "LM Studio",
+      address: "http://127.0.0.1:1234",
+      editable: true,
+    },
+    {
+      id: "vllm",
+      label: "vLLM",
+      address: "http://127.0.0.1:8000",
+      editable: true,
+    },
   ];
   let running = $state<Record<string, boolean>>({});
   let checked = $state(false);
+  // The addresses saved here for LM Studio and vLLM. Until one is saved, the default shows.
+  let saved = $state<Record<string, string>>({});
+  let addressDraft = $state<Record<string, string>>({});
+
+  // Save a new address (only on this computer); an empty one goes back to the default.
+  async function setAddress(id: string): Promise<void> {
+    error = null;
+    try {
+      const result = await invoke<{
+        servers: Record<string, string>;
+        local: { provider: string; running: boolean }[];
+      }>("sidecar_call", {
+        method: "set_local_server",
+        params: { provider: id, address: addressDraft[id] ?? "" },
+      });
+      saved = result.servers;
+      running = Object.fromEntries(
+        result.local.map((s) => [s.provider, s.running]),
+      );
+      checked = true;
+      addressDraft[id] = "";
+    } catch (cause) {
+      error = String(cause);
+    }
+  }
 
   async function checkServers(): Promise<void> {
     try {
@@ -118,11 +158,15 @@
     {/each}
   </ul>
   <h4>Local model servers</h4>
+  <p class="hint">
+    Only addresses on this computer (127.0.0.1 or localhost) are accepted. Leave
+    the box empty and save to use the default.
+  </p>
   <ul aria-label="Local model servers">
     {#each SERVERS as server (server.id)}
       <li class="row">
         <strong>{server.label}</strong>
-        <span class="muted">{server.address}</span>
+        <span class="muted">{saved[server.id] ?? server.address}</span>
         <span class="muted">
           {!checked
             ? "Checking…"
@@ -130,6 +174,17 @@
               ? "Answering"
               : "Not running"}
         </span>
+        {#if server.editable}
+          <input
+            type="text"
+            aria-label={`${server.label} address`}
+            placeholder={server.address}
+            bind:value={addressDraft[server.id]}
+          />
+          <Button variant="secondary" onclick={() => void setAddress(server.id)}
+            >Set address</Button
+          >
+        {/if}
       </li>
     {/each}
   </ul>
