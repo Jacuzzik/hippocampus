@@ -33,7 +33,7 @@ A name the file builds at run time is not listed.
 | `ui/owner/CodeEditor.svelte` | `editor_commit`, `editor_compare`, `editor_diff`, `editor_git`, `editor_history`, `editor_read`, `editor_replace`, `editor_save`, `editor_search`, `editor_tree` | yes |
 | `ui/owner/McpServers.svelte` | `mcp_add`, `mcp_remove`, `mcp_servers` | yes |
 | `ui/owner/addedAgents.svelte.ts` | `agent_session`, `agent_worktree`, `agents`, `save_agents` | yes |
-| `ui/regions/ActivityPanel.svelte` | `activity` | yes |
+| `ui/regions/ActivityPanel.svelte` | `activity`, `export_activity` | yes |
 | `ui/regions/GraphRegion.svelte` | `system` | yes |
 | `ui/regions/HistoryPanel.svelte` | `activity` | yes |
 | `ui/regions/InboxPanel.svelte` | `inbox`, `inbox_search`, `inbox_thread`, `task_send` | yes |

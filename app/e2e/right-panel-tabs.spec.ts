@@ -147,6 +147,19 @@ test("the activity tab filters by kind and by a word, and can be paused", async 
   await expect(region.getByRole("checkbox", { name: "Pause" })).toBeChecked();
 });
 
+test("the activity tab filters by agent and exports the rows shown", async ({
+  page,
+}) => {
+  await page.getByRole("tab", { name: "activity" }).click();
+  const region = page.getByRole("region", { name: "Activity" });
+  await region.getByLabel("Filter by agent").selectOption("kevin");
+  await expect(region).toContainText("search_notes");
+  await expect(region).not.toContainText("create_note");
+  await region.getByRole("button", { name: "Export" }).click();
+  await expect(region.getByRole("status")).toContainText("1 rows saved to");
+  await region.getByLabel("Filter by agent").selectOption("all");
+});
+
 test("the activity tab limits rows to a date range", async ({ page }) => {
   await page.getByRole("tab", { name: "activity" }).click();
   const region = page.getByRole("region", { name: "Activity" });

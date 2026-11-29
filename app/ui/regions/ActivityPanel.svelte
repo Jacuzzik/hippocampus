@@ -16,6 +16,7 @@
     tier?: string;
     status?: string;
     approved?: boolean;
+    agent?: string;
   };
 
   let rows = $state<Row[]>([]);
@@ -24,12 +25,23 @@
   let loaded = $state(false);
   // Filters: a kind (all by default), a word in the line, and a pause switch that stops the refresh.
   let kind = $state("all");
+  let agent = $state("all");
   let word = $state("");
   // A date range (YYYY-MM-DD, both ends included); empty means no limit on that side.
   let from = $state("");
   let to = $state("");
   let paused = $state(false);
   const kinds = $derived([...new Set(rows.map((row) => row.kind))].sort());
+  const agents = $derived(
+    [
+      ...new Set(
+        rows.map((row) => row.agent).filter((name): name is string => !!name),
+      ),
+    ].sort(),
+  );
+  // The export message, or the reason an export failed; both are read out.
+  let exported = $state<string | null>(null);
+  let exportFailed = $state<string | null>(null);
 
   // Read again every few seconds while this tab is open, so it does not go stale.
   async function load(): Promise<void> {
@@ -63,10 +75,34 @@
     [row.tool, row.tier, row.approved ? "approved" : row.status]
       .filter(Boolean)
       .join(" · ");
+  // Save the rows the filters show as a Markdown table in the exports folder. The log is only read.
+  async function exportLog(): Promise<void> {
+    exported = null;
+    exportFailed = null;
+    try {
+      const result = await invoke<{ path: string; rows: number }>(
+        "sidecar_call",
+        {
+          method: "export_activity",
+          params: {
+            kind: kind === "all" ? undefined : kind,
+            agent: agent === "all" ? undefined : agent,
+            since: from || undefined,
+            until: to || undefined,
+          },
+        },
+      );
+      exported = `${result.rows} rows saved to ${result.path}`;
+    } catch (cause) {
+      exportFailed = String(cause);
+    }
+  }
+
   const shown = $derived(
     rows.filter(
       (row) =>
         (kind === "all" || row.kind === kind) &&
+        (agent === "all" || row.agent === agent) &&
         (!from || row.ts.slice(0, 10) >= from) &&
         (!to || row.ts.slice(0, 10) <= to) &&
         label(row).toLowerCase().includes(word.trim().toLowerCase()),
@@ -87,6 +123,13 @@
         <option value="all">All kinds</option>
         {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
       </select>
+      {#if agents.length > 0}
+        <select aria-label="Filter by agent" bind:value={agent}>
+          <option value="all">All agents</option>
+          {#each agents as name (name)}<option value={name}>{name}</option
+            >{/each}
+        </select>
+      {/if}
       <input
         type="search"
         aria-label="Search activity"
@@ -104,7 +147,10 @@
         >To <input type="date" aria-label="To date" bind:value={to} /></label
       >
       <Toggle bind:checked={paused} label="Pause" />
+      <button type="button" onclick={() => void exportLog()}>Export</button>
     </div>
+    {#if exported}<p class="muted" role="status">{exported}</p>{/if}
+    {#if exportFailed}<p class="muted" role="alert">{exportFailed}</p>{/if}
     {#if shown.length === 0}
       <p class="muted">Nothing matches.</p>
     {/if}

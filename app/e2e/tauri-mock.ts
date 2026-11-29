@@ -306,6 +306,7 @@ export async function mockSidecar(
           tool: "create_note",
           tier: "write",
           approved: true,
+          agent: "hippoherman",
         },
         {
           ts: "2026-10-27T09:12:01+00:00",
@@ -313,6 +314,7 @@ export async function mockSidecar(
           tool: "search_notes",
           tier: "read",
           status: "done",
+          agent: "kevin",
         },
         {
           ts: "2026-10-27T09:10:48+00:00",
@@ -932,6 +934,15 @@ export async function mockSidecar(
             };
           case "clear_activity":
             return { rows: [] };
+          case "export_activity":
+            return {
+              path: "/home/me/.hippocampus/exports/activity-log.md",
+              rows: activityRows.filter(
+                (row) =>
+                  (!args.params?.agent || row.agent === args.params.agent) &&
+                  (!args.params?.kind || row.kind === args.params.kind),
+              ).length,
+            };
           case "activity":
             // A test sets window.__newActivity to act out a line written after the tab was read.
             return {
