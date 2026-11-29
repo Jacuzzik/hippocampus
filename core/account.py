@@ -16,7 +16,6 @@ The app never sees a password, and the user's provider API keys are not involved
 import base64
 import hashlib
 import json
-import logging
 import os
 import secrets
 import threading
@@ -40,12 +39,10 @@ AUTH_URL = "https://qrdehlqmqydphizlznhr.supabase.co"
 AUTH_KEY = "sb_publishable_PCRx2rK7SQwNBAJRl_fY9w_05ttd0f3"
 # The website, where share links open (14.04) and the account page lives (14.03).
 SITE_URL = os.environ.get("HIPPOCAMPUS_SITE_URL", "https://hippocampus-app.vercel.app").rstrip("/")
-logger = logging.getLogger("hippocampus.account")
 KEYCHAIN = "hippocampus-account"
 KEYCHAIN_USER = "session"
 CONSENT_FILE = "account.json"
 PLANS = ("free", "supporter")  # 14.05: every account starts on free
-PLANS_FILE = "plans.json"  # per account id: the plan and the signed record that gave it
 WAIT_S = 300  # how long the local server waits for the browser to come back
 REFRESH_EARLY_S = 60
 
@@ -100,13 +97,16 @@ def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def verified_plan(user_id: str, record: object) -> str:
-    """The plan the account service has signed for this user, checked against its record.
+def verified_plan(app_metadata: object) -> str:
+    """The plan in a sign-in session's app_metadata, or free.
 
-    BLOCKED (14.05): the app cannot yet check a signature from the account service. That needs the
-    service's signing key (or its public keys) and a signed plan record format from the owner's
-    backend. Until it exists every account is on the free plan, whatever a token or file says.
+    Only the account service can write app_metadata, and the session it sits in is one the sign-in
+    code has verified (the token came from the service and status() re-checks it with the service).
+    Anything else, such as a plan file on this computer or a plan sent in a request, is not trusted.
+    Free is the default: only an exact "supporter" in app_metadata gives the supporter plan.
     """
+    if isinstance(app_metadata, dict) and app_metadata.get("plan") == "supporter":
+        return "supporter"
     return "free"
 
 
@@ -247,52 +247,22 @@ class Account:
         return fresh
 
     # The plan (14.05) -------------------------------------------------------------------------
-    def _user_id(self) -> str | None:
+    def plan(self) -> dict[str, Any]:
+        """The plan of the signed-in account, from its verified session. Free when signed out."""
         session = self._load()
         if not session:
-            return None
-        return (session.get("user") or {}).get("id") or None
-
-    def _plans(self) -> dict[str, Any]:
-        path = self.storage / PLANS_FILE
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-        except (OSError, ValueError):
-            logger.exception("plan file %s is unreadable; every account is on free", path)
-            return {}
-        return raw if isinstance(raw, dict) else {}
-
-    def plan(self) -> dict[str, Any]:
-        """The plan of the signed-in account. Free when signed out or when no record verifies."""
-        user_id = self._user_id()
-        if not user_id:
             return {"plan": "free", "signed_in": False}
-        saved = self._plans().get(user_id)
-        record = saved.get("record") if isinstance(saved, dict) else None
-        return {"plan": verified_plan(user_id, record), "signed_in": True}
+        user = session.get("user") or {}
+        return {"plan": verified_plan(user.get("app_metadata")), "signed_in": True}
 
-    def set_plan(self, plan: object, record: object = None) -> dict[str, Any]:
-        """Set the signed-in account's plan. Free needs no record; supporter needs the service's signed one."""
+    def set_plan(self, plan: object) -> dict[str, Any]:
+        """Check the plan the account service gave this account. The app cannot set a supporter plan itself."""
         if plan not in PLANS:
             raise ValueError(f'"plan" must be one of: {", ".join(PLANS)}')
-        user_id = self._user_id()
-        if not user_id:
+        if not self._load():
             raise ValueError("Sign in first, under Settings > Account.")
-        plans = self._plans()
-        if plan == "free":
-            plans.pop(user_id, None)
-        else:
-            if verified_plan(user_id, record) != plan:
-                raise ValueError(
-                    "A supporter plan needs a signed record from the account service; "
-                    "that check is not built yet."
-                )
-            plans[user_id] = {"plan": plan, "record": record}
-        path = self.storage / PLANS_FILE
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(plans, indent=2), encoding="utf-8")
-        tmp.replace(path)
+        if plan == "supporter" and self.plan()["plan"] != "supporter":
+            raise ValueError("This account is not on the supporter plan on the account service.")
         return self.plan()
 
     # Signing in --------------------------------------------------------------------------------

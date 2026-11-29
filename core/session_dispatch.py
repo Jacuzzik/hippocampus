@@ -122,9 +122,7 @@ class DispatchPart:
             "user_sign_in_cancel": lambda request: self.user_account.cancel(),
             "user_sign_out": lambda request: self.user_account.sign_out(),
             "user_plan": lambda request: self.user_account.plan(),
-            "user_set_plan": lambda request: self.user_account.set_plan(
-                request.get("plan"), request.get("record")
-            ),
+            "user_set_plan": lambda request: self.user_account.set_plan(request.get("plan")),
             "user_delete": lambda request: self.user_account.delete(),
             "user_consent": lambda request: self.user_account.set_consent(
                 request.get("sync") is True, request.get("usage") is True

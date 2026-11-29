@@ -157,8 +157,12 @@ def test_switching_accounts(tmp_path: Path, chain: dict) -> None:
     }
     sign_in(acct, service)
     status = acct.status()
-    # The plan a token claims is not trusted until the signed plan record can be checked (14.05).
-    assert status["email"] == "bo@example.com" and status["plan"] == "free"
+    # The plan comes from the verified session's app_metadata (written only by the account service).
+    assert status["email"] == "bo@example.com" and status["plan"] == "supporter"
+    acct.sign_out()
+    service.user = {"email": "cy@example.com", "user_metadata": {}}
+    sign_in(acct, service)
+    assert acct.status()["plan"] == "free"  # the plan belongs to the account, not the computer
 
 
 def test_plan_is_free_by_default_and_supporter_is_refused(tmp_path: Path, chain: dict) -> None:
@@ -166,29 +170,25 @@ def test_plan_is_free_by_default_and_supporter_is_refused(tmp_path: Path, chain:
     assert acct.plan() == {"plan": "free", "signed_in": False}
     sign_in(acct, service)
     assert acct.plan() == {"plan": "free", "signed_in": True}
-    with pytest.raises(ValueError, match="signed record"):
+    with pytest.raises(ValueError, match="supporter plan"):
         acct.set_plan("supporter")
     assert acct.set_plan("free")["plan"] == "free"
     with pytest.raises(ValueError, match="plan"):
         acct.set_plan("pro")
 
 
-def test_plan_record_is_checked_by_the_one_function(
-    tmp_path: Path, chain: dict, monkeypatch
-) -> None:
-    from core import account as account_module
+def test_verified_plan_trusts_only_the_service_supporter_value() -> None:
+    from core.account import verified_plan
 
+    assert verified_plan({"plan": "supporter"}) == "supporter"
+    for untrusted in (None, {}, {"plan": "Supporter"}, {"plan": "pro"}, "supporter", ["supporter"]):
+        assert verified_plan(untrusted) == "free"
+
+
+def test_a_plan_file_on_this_computer_is_not_trusted(tmp_path: Path, chain: dict) -> None:
     acct, service = make(tmp_path)
     sign_in(acct, service)
-    monkeypatch.setattr(
-        account_module,
-        "verified_plan",
-        lambda user, record: "supporter" if user == "user-ada" else "free",
-    )
-    assert acct.set_plan("supporter", {"sig": "x"})["plan"] == "supporter"
-    # The record is kept with this account, not the computer: another account is on free.
-    service.user = {"id": "user-bo", "email": "x@example.com", "user_metadata": {}}
-    sign_in(acct, service)
+    (tmp_path / "plans.json").write_text('{"user-ada": {"plan": "supporter"}}', encoding="utf-8")
     assert acct.plan()["plan"] == "free"
 
 

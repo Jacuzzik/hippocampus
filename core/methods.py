@@ -64,7 +64,7 @@ METHODS: dict[str, Method] = {
     "user_delete": _m("Delete the Hippocampus account on the service, then sign out."),
     "user_plan": _m("The signed-in account's plan: free or supporter. Free when signed out."),
     "user_set_plan": _m(
-        "Set the account's plan. Free needs no record; supporter needs the service's signed record."
+        "Check the account's plan. Supporter is honoured only when the account service gives it."
     ),
     "user_consent": _m("Save the sync and usage-history choices (both off by default)."),
     "user_sync_save": _m(
