@@ -2,6 +2,7 @@
   import Button from "../controls/Button.svelte";
   import { loadDraft, saveDraft } from "../drafts.ts";
   import { onMount } from "svelte";
+  import { call } from "../settings/call";
   import type { ToolStatus } from "./model";
   import { assistant } from "./session.svelte";
 
@@ -91,12 +92,49 @@
     else void assistant.send(text);
   }
 
-  function answer(event: SubmitEvent, call: string): void {
+  function answer(event: SubmitEvent, callId: string): void {
     event.preventDefault();
-    const text = (answers[call] ?? "").trim();
+    const text = (answers[callId] ?? "").trim();
     if (!text) return;
-    answers[call] = "";
-    void assistant.answer(call, text);
+    answers[callId] = "";
+    void assistant.answer(callId, text);
+  }
+
+  // Voice input: the same dictation as Ctrl+Shift+D (core/dictation.py). The sidecar delivers the words
+  // the way Settings > Dictation says (typed at the cursor, or copied), so the message box gets focus first.
+  let listening = $state(false);
+  let voiceBusy = $state(false);
+  async function toggleVoice(): Promise<void> {
+    if (voiceBusy) return;
+    voiceBusy = true;
+    try {
+      if (!listening) {
+        const found = await call<{
+          ready: boolean;
+          missing: { what: string; how: string }[];
+        }>("dictation_state");
+        if (!found.ready) {
+          notice = `Voice input is not set up yet: ${found.missing.map((m) => m.what.toLowerCase()).join(", ") || "no speech-to-text program"}. Settings shows how to install it.`;
+          return;
+        }
+        document.getElementById("assistant-input")?.focus();
+        await call("dictation_start");
+        listening = true;
+        notice = "Listening. Press Voice again to finish.";
+      } else {
+        listening = false;
+        notice = "Turning your speech into text…";
+        const done = await call<{ text: string; did: string }>(
+          "dictation_stop",
+        );
+        notice = done.did;
+      }
+    } catch (cause) {
+      listening = false;
+      notice = String(cause);
+    } finally {
+      voiceBusy = false;
+    }
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -288,6 +326,14 @@
         type="button"
         disabled={assistant.busy}
         onclick={() => fileInput?.click()}>+ files</button
+      >
+      <button
+        type="button"
+        class="voice"
+        aria-pressed={listening}
+        disabled={assistant.busy || voiceBusy}
+        onclick={() => void toggleVoice()}
+        >{listening ? "Stop voice" : "Voice"}</button
       >
     </div>
     {#if assistant.busy}
