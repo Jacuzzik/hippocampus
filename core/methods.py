@@ -317,7 +317,7 @@ METHODS: dict[str, Method] = {
     "terminal_stop": _m("Stop an agent's program.", _AGENT),
     "terminal_detach": _m("Leave an agent's program running with no window attached.", _AGENT),
     "remote_status": _m("Whether an agent's remote control is connected, and its link.", _AGENT),
-    "terminal_context": _m("How full an agent's context is.", _AGENT),
+    "terminal_context": _m("How full an agent's context is, and whether that is reported or estimated.", _AGENT),
     "terminal_traces": _m("What an agent ran.", _AGENT),
     "terminal_rebrief": _m("Point a running agent at its briefing again.", _AGENT),
     "briefing_preview": _m("The briefing a new agent would start with."),

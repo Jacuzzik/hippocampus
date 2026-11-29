@@ -505,6 +505,10 @@ class Terminals:
         self.last_cmd_cache[agent] = (time.time(), found)
         return found
 
+    def screen_size(self, agent: str) -> int:
+        """Bytes of output kept for the agent's terminal: the size of its transcript, for the context estimate."""
+        return len(self.screens.get(agent, b""))
+
     def _replay(self, agent: str) -> str:
         """The output to show when a terminal opens: kept in memory, or the saved copy after a restart."""
         if agent not in self.screens and self.screen_dir is not None:

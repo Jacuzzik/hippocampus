@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ai import cli_sessions
+from ai import cli_sessions, context_meter
 from core import (
     added_agents,
     breaker,
@@ -42,10 +42,25 @@ class HivePart:
         return fleet.build(
             [("hippoherman", "Hippoherman"), *added],
             terminals.info,
-            cli_sessions.context_percent,
+            lambda agent: self.context_state(agent)["percent"],
             lambda agent: len(inbox.pending(self.hive_path, agent)),
             terminals.started_at,
             terminals.last_output,
+        )
+
+    def context_state(self, agent: str) -> dict[str, Any]:
+        """How full the agent's context is, and whether it is read from its CLI or estimated (7.03)."""
+        engine = cli_sessions.get(agent).get("engine")
+        folder = next(
+            (
+                str(a["folder"])
+                for a in added_agents.load(self.agents_path)
+                if a.get("id") == agent and a.get("folder")
+            ),
+            None,
+        )
+        return context_meter.reading(
+            agent, str(engine or ""), folder, self.terminals.screen_size(agent)
         )
 
     def fleet_state(self) -> dict[str, Any]:

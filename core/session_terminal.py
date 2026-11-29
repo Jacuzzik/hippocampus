@@ -96,7 +96,8 @@ class TerminalPart:
         return self.terminals.remote_status(request["agent"])
 
     def terminal_context(self, request: dict[str, Any]) -> dict[str, Any]:
-        return {"percent": cli_sessions.context_percent(request["agent"])}
+        # percent is unchanged for callers; estimate says whether the CLI reported it or it was estimated (7.03).
+        return self.context_state(request["agent"])
 
     def _pin_reader(self) -> Callable[[str], str] | None:
         """Reads a whole note by its path, or None when no vault is open."""
