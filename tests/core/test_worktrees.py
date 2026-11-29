@@ -58,3 +58,28 @@ def test_a_folder_outside_git_is_refused(tmp_path: Path) -> None:
     added_agents.save(session.agents_path, [{"id": "bo", "name": "Bo", "folder": str(plain)}])
     with pytest.raises(ValueError, match="not inside a git repository"):
         session.dispatch({"method": "agent_worktree", "agent": "bo", "on": True})
+
+
+def test_archiving_an_agent_removes_its_worktree_and_keeps_the_branch(tmp_path: Path) -> None:
+    repo = _repo(tmp_path / "proj")
+    session = sidecar.Session(tmp_path / "s", Settings())
+    added_agents.save(
+        session.agents_path, [{"id": "ada", "name": "Ada", "folder": str(repo / "src")}]
+    )
+    moved = session.dispatch({"method": "agent_worktree", "agent": "ada", "on": True})["agent"]
+    worktree = Path(moved["folder"]).parent  # proj-worktrees/ada, the folder git made
+    # Changes that are not committed keep the worktree, and the agent stays on it.
+    (Path(moved["folder"]) / "a.txt").write_text("changed", encoding="utf-8")
+    session.dispatch({"method": "save_agents", "agents": [moved], "archived": ["ada"]})
+    assert worktree.exists() and added_agents.load(session.agents_path)[0]["worktree_of"]
+    subprocess.run(["git", "checkout", "--", "a.txt"], cwd=moved["folder"], check=True)
+    session.dispatch({"method": "save_agents", "agents": [moved], "archived": ["ada"]})
+    assert not worktree.exists()
+    back = added_agents.load(session.agents_path)[0]
+    assert back["folder"] == str(repo / "src") and "worktree_of" not in back
+    assert (
+        "agent/ada"
+        in subprocess.run(
+            ["git", "branch", "--list", "agent/ada"], cwd=repo, capture_output=True, text=True
+        ).stdout
+    )

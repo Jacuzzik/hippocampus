@@ -1,6 +1,7 @@
 """Added agents, their folders, tasks sent to them and sharing a note."""
 
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -50,8 +51,38 @@ class AgentsPart:
             if archived_path.exists()
             else set()
         )
+        agents = self._retire_worktrees(archived)
         self._write_agent_list(previous, agents, archived)
         return {"agents": agents}
+
+    def _retire_worktrees(self, archived: set[str]) -> list[dict[str, Any]]:
+        """Remove the git worktree of each archived agent (7.06) and put the agent back on its
+        folder. git keeps a worktree that has changes not yet committed, and then the agent is kept
+        as it is until a later save; a worktree whose agent is still running is left for the same
+        reason. The branch is kept, so no work is lost."""
+        agents = added_agents.load(self.agents_path)
+        changed = False
+        for saved in agents:
+            agent = str(saved.get("id"))
+            if agent not in archived or not saved.get("worktree_of"):
+                continue
+            proc = self.terminals.procs.get(agent)
+            if proc is not None and proc[0].poll() is None:
+                continue
+            folder = Path(str(saved["folder"]))
+            try:
+                if folder.exists():
+                    worktrees.remove(folder)
+            except ValueError as error:
+                logging.warning("Kept %s's worktree: %s", agent, error)
+                continue
+            saved["folder"] = saved.pop("worktree_of")
+            saved.pop("branch", None)
+            changed = True
+            self.note("setting", text=f"removed {agent}'s own worktree on archive")
+        if changed:
+            added_agents.save(self.agents_path, agents)
+        return agents
 
     def _write_agent_list(
         self, previous: list[dict[str, Any]], current: list[dict[str, Any]], archived: set[str]
