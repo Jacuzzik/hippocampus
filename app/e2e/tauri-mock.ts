@@ -682,6 +682,8 @@ export async function mockSidecar(
               asked: true,
             };
             return structuredClone(userAccount);
+          case "user_plan":
+            return { plan: userAccount.plan, signed_in: userAccount.signed_in };
           case "account":
             return {
               claude: claudeKey !== null,

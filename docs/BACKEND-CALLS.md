@@ -47,7 +47,7 @@ A name the file builds at run time is not listed.
 | `ui/regions/TasksPanel.svelte` | `start_helper`, `tasks` | yes |
 | `ui/regions/TempsPanel.svelte` | `helpers`, `start_helper` | yes |
 | `ui/regions/terminalQueue.svelte.ts` | `terminal_context`, `terminal_input` | yes |
-| `ui/settings/AccountSection.svelte` | `user_account`, `user_sign_in`, `user_sync_fetch`, `user_sync_save` | yes |
+| `ui/settings/AccountSection.svelte` | `user_account`, `user_plan`, `user_sign_in`, `user_sync_fetch`, `user_sync_save` | yes |
 | `ui/settings/ActivitySection.svelte` | `activity` | yes |
 | `ui/settings/AddAgentDialog.svelte` | `briefing_preview`, `create_workspace`, `keys`, `local_status`, `provider_status`, `workspaces` | yes |
 | `ui/settings/AppsSection.svelte` | `apps` | yes |
