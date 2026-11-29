@@ -128,6 +128,7 @@ METHODS: dict[str, Method] = {
     "engine": _m("The main agent's provider and model."),
     "provider_status": _m("Which providers are usable here."),
     "local_status": _m("Whether the local model server answers."),
+    "add_job": _m("Add a scheduled job of a known kind. It starts switched off."),
     "set_local_server": _m(
         "Set or clear the address of LM Studio or vLLM. Only addresses on this computer are accepted."
     ),

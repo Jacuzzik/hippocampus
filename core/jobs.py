@@ -5,6 +5,7 @@ The sidecar checks the list about once a minute and runs each enabled job that i
 
 import json
 import logging
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -45,12 +46,38 @@ def load(path: Path) -> list[Job]:
     for default in DEFAULTS:
         row = {**default, "enabled": False, "last_run": None, **saved.get(default["id"], {})}
         jobs.append(Job(**{k: row[k] for k in Job.__dataclass_fields__}))
+    # Jobs the owner added in the window: kept as saved, when they name a known kind.
+    defaults = {str(d["id"]) for d in DEFAULTS}
+    for job_id, row in saved.items():
+        if job_id not in defaults and row.get("kind") in KINDS:
+            full = {"enabled": False, "last_run": None, **row}
+            jobs.append(Job(**{k: full[k] for k in Job.__dataclass_fields__}))
     return jobs
 
 
 def save(path: Path, jobs: list[Job]) -> None:
     with _lock:
         safe_write.write_text(path, json.dumps([asdict(job) for job in jobs], indent=2))
+
+
+def add_job(jobs: list[Job], name: object, kind: object, every_days: object) -> list[Job]:
+    """A new job of a known kind, switched off until the owner turns it on. Its id comes from the name."""
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60:
+        raise ValueError("a job needs a name of 1 to 60 characters")
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of: {', '.join(KINDS)}")
+    if (
+        isinstance(every_days, bool)
+        or not isinstance(every_days, int)
+        or not 1 <= every_days <= 365
+    ):
+        raise ValueError('"every_days" must be a whole number from 1 to 365')
+    stem = "-".join(re.findall(r"[a-z0-9]+", name.strip().lower())) or "job"
+    taken = {job.id for job in jobs}
+    job_id, n = stem, 2
+    while job_id in taken:
+        job_id, n = f"{stem}-{n}", n + 1
+    return [*jobs, Job(id=job_id, name=name.strip(), kind=str(kind), every_days=every_days)]
 
 
 def set_job(jobs: list[Job], job_id: str, enabled: bool, every_days: int | None) -> list[Job]:

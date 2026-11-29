@@ -55,6 +55,16 @@ class JobsPart:
         job_store.save(self.jobs_path, jobs)
         return self.jobs()
 
+    def add_job(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Add a job of a known kind. It starts switched off; the owner turns it on."""
+        name = request.get("name")
+        jobs = job_store.add_job(
+            job_store.load(self.jobs_path), name, request.get("kind"), request.get("every_days")
+        )
+        job_store.save(self.jobs_path, jobs)
+        self.note("setting", text=f"added the job {str(name).strip()}")
+        return self.jobs()
+
     def run_job(self, request: dict[str, Any]) -> dict[str, Any]:
         """Run one scheduled job now. The user's click is the approval; nothing runs without it."""
         job_id = request.get("id")
