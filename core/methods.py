@@ -128,6 +128,9 @@ METHODS: dict[str, Method] = {
     "engine": _m("The main agent's provider and model."),
     "provider_status": _m("Which providers are usable here."),
     "local_status": _m("Whether the local model server answers."),
+    "set_local_server": _m(
+        "Set or clear the address of LM Studio or vLLM. Only addresses on this computer are accepted."
+    ),
     "connectors": _m("Every connector as a row: state, reason and what it needs."),
     "apps": _m("The catalogue of apps a dashboard can be made from, and which are connected."),
     "app_connect": _m("Save an app's key in the keychain.", ("id", 'an app "id"')),

@@ -5,7 +5,7 @@ import logging
 import os
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ai.network import MODES as NETWORK_MODES
@@ -62,6 +62,8 @@ class Settings:
     telemetry: bool = False
     # Seconds between two rounds of moving agent messages into inboxes and typing them into terminals.
     delivery_seconds: int = 3
+    # Addresses of the local model servers that differ from their defaults, keyed by provider. Loopback only.
+    local_servers: dict[str, str] = field(default_factory=dict)
 
 
 logger = logging.getLogger("hippocampus.core")
@@ -171,6 +173,18 @@ SCHEMA: tuple[dict[str, object], ...] = (
         "type": "bool",
         "default": False,
         "help": "Keep local usage events in telemetry.jsonl. Off by default; nothing is sent anywhere.",
+    },
+    {
+        "key": "local_servers.lmstudio",
+        "type": "text",
+        "default": "",
+        "help": "Address of LM Studio on this computer, for example http://127.0.0.1:1234/v1. Empty means the default.",
+    },
+    {
+        "key": "local_servers.vllm",
+        "type": "text",
+        "default": "",
+        "help": "Address of vLLM on this computer, for example http://127.0.0.1:8000/v1. Empty means the default.",
     },
 )
 SCHEMA_KEYS = frozenset(str(row["key"]) for row in SCHEMA)
@@ -324,6 +338,12 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
         raise ValueError("telemetry.enabled must be true or false")
     delivery = data.get("inbox", {}).get("delivery_seconds", defaults.delivery_seconds)
     _in_range("inbox.delivery_seconds", delivery)
+    local_servers = {}
+    for name, address in data.get("local_servers", {}).items():
+        if name not in LOCAL_SERVERS:
+            logger.warning("local_servers.%s is not a local server this app knows; ignored", name)
+            continue
+        local_servers[name] = _local_address(name, address)
     return Settings(
         delivery_seconds=delivery,
         vault=(path.parent.parent / vault).resolve() if vault else None,
@@ -340,6 +360,7 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
         memory_max_bytes=memory_limit,
         agent_shell=agent_shell,
         telemetry=telemetry,
+        local_servers=local_servers,
     )
 
 
@@ -442,6 +463,35 @@ def save_network_mode(mode: str, path: Path = SETTINGS_PATH) -> None:
     if mode not in NETWORK_MODES:
         raise ValueError(f"network mode must be one of: {', '.join(NETWORK_MODES)}")
     _write(path, _replace_sections(_read(path), ("[network]",), [f'[network]\nmode = "{mode}"']))
+
+
+# The local model servers whose address the user may change, and the only addresses they may take.
+LOCAL_SERVERS = ("lmstudio", "vllm")
+_LOOPBACK = re.compile(r"http://(127\.0\.0\.1|localhost)(:\d{1,5})?(/[\w./-]*)?")
+
+
+def _local_address(name: str, address: object) -> str:
+    """A loopback http address for a local server, with no trailing slash. Empty is refused here."""
+    if not isinstance(address, str) or not _LOOPBACK.fullmatch(address.strip()):
+        raise ValueError(
+            f"local_servers.{name} must be an http address on this computer, like http://127.0.0.1:1234/v1"
+        )
+    return address.strip().rstrip("/")
+
+
+def save_local_server(provider: str, address: str, path: Path = SETTINGS_PATH) -> dict[str, str]:
+    """Set or clear (empty address) one local server's address; return the whole table after the change."""
+    if provider not in LOCAL_SERVERS:
+        raise ValueError(f"{provider} is not a local server this app lets you change")
+    servers = dict(load_settings(path).local_servers)
+    if address.strip():
+        servers[provider] = _local_address(provider, address)
+    else:
+        servers.pop(provider, None)
+    lines = [f'{name} = "{value}"' for name, value in sorted(servers.items())]
+    block = "\n".join(["[local_servers]", *lines])
+    _write(path, _replace_sections(_read(path), ("[local_servers]",), [block]))
+    return servers
 
 
 def save_telemetry(on: bool, path: Path = SETTINGS_PATH) -> None:

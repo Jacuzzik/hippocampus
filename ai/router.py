@@ -84,4 +84,5 @@ def _primary(
         logger.warning("no key for %s; the assistant will use Ollama", settings.provider)
         return None
     model = settings.provider_model or (preset.models[0] if preset.models else "")
-    return OpenAICompatProvider(settings.provider, preset.base_url, model, key)
+    base_url = settings.local_servers.get(settings.provider, preset.base_url)
+    return OpenAICompatProvider(settings.provider, base_url, model, key)

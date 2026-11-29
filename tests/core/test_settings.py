@@ -141,6 +141,7 @@ def test_every_settings_field_has_a_schema_row_and_defaults_agree() -> None:
         "agent_shell": ["agents.shell"],
         "delivery_seconds": ["inbox.delivery_seconds"],
         "telemetry": ["telemetry.enabled"],
+        "local_servers": ["local_servers.lmstudio", "local_servers.vllm"],
     }
     assert set(by_field) == {f.name for f in fields(Settings)}, (
         "a new Settings field needs a schema row"

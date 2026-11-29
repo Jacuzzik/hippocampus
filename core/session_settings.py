@@ -7,6 +7,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
+from ai.providers.openai_compat import PRESETS
 from core import (
     __version__,
     added_agents,
@@ -23,8 +24,10 @@ from core.settings import (
     NUMBER_LIMITS,
     ROOT,
     SCHEMA,
+    SETTINGS_PATH,
     load_settings,
     save_agent_shell,
+    save_local_server,
     save_number,
     save_telemetry,
 )
@@ -109,12 +112,23 @@ class SettingsPart:
         )
         return {"checks": rows, "summary": doctor.summary(rows)}
 
+    def _local_base(self, provider: str) -> str:
+        return self.settings.local_servers.get(provider, PRESETS[provider].base_url)
+
+    def set_local_server(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Set or clear (empty) the address of LM Studio or vLLM. Only loopback addresses are accepted."""
+        provider = str(request.get("provider", ""))
+        servers = save_local_server(provider, str(request.get("address", "")), SETTINGS_PATH)
+        self.settings = replace(self.settings, local_servers=servers)
+        self.note("setting", text=f"{provider} address changed")
+        return {"servers": servers, "local": self.local_status()["servers"]}
+
     def local_status(self) -> dict[str, Any]:
         # Is each local model server answering on this computer? Only a quick look at the loopback address.
         servers = [
             ("ollama", "http://127.0.0.1:11434/api/tags"),
-            ("lmstudio", "http://127.0.0.1:1234/v1/models"),
-            ("vllm", "http://127.0.0.1:8000/v1/models"),
+            ("lmstudio", f"{self._local_base('lmstudio')}/models"),
+            ("vllm", f"{self._local_base('vllm')}/models"),
         ]
         rows = []
         for provider, url in servers:

@@ -139,6 +139,7 @@ class DispatchPart:
             "clear_activity": plain(self.clear_activity),
             "save_export": self.save_export,
             "export_activity": self.export_activity,
+            "set_local_server": self.set_local_server,
             "export_notes": plain(self.export_notes),
             "memory_search": self.memory_search,
             "set_job": self.set_job,
