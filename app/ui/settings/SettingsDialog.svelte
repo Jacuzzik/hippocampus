@@ -14,6 +14,7 @@
   import TokensSection from "./TokensSection.svelte";
   import SettingRow from "../controls/SettingRow.svelte";
   import Toggle from "../controls/Toggle.svelte";
+  import CodeEditor from "../owner/CodeEditor.svelte";
   import Dialog from "../controls/Dialog.svelte";
   import "./settings.css";
   import { invoke } from "@tauri-apps/api/core";
@@ -38,7 +39,6 @@
   import MemorySection from "./MemorySection.svelte";
   import NetworkSection from "./NetworkSection.svelte";
   import Dropdown from "../controls/Dropdown.svelte";
-  import StatusCard from "../controls/StatusCard.svelte";
   import Tabs from "../controls/Tabs.svelte";
   import { crashLog, type CrashRow } from "../crashLog.svelte.ts";
   import {
@@ -194,6 +194,7 @@
   let vaultBusy = $state(false);
   let vaultNote = $state<string | null>(null);
   let vaultError = $state<string | null>(null);
+  let vaultEditor = $state(false);
   async function changeVault(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     vaultBusy = true;
@@ -346,7 +347,49 @@
   }
   $effect(() => {
     if (page === "Advanced" && logLines === null && !logError) void readLogs();
+    if (
+      page === "Privacy and data" &&
+      telemetryPath === null &&
+      !telemetryError
+    )
+      void readTelemetry();
   });
+
+  // Local telemetry (7.31): off by default; the file it writes stays on this computer.
+  let telemetryOn = $state(false);
+  let telemetryPath = $state<string | null>(null);
+  let telemetryError = $state<string | null>(null);
+  async function readTelemetry(): Promise<void> {
+    try {
+      const found = await invoke<{ enabled: boolean; path: string }>(
+        "sidecar_call",
+        {
+          method: "telemetry",
+        },
+      );
+      telemetryOn = found.enabled;
+      telemetryPath = found.path;
+    } catch (cause) {
+      telemetryError = String(cause);
+    }
+  }
+  async function setTelemetry(on: boolean): Promise<void> {
+    telemetryError = null;
+    try {
+      const next = await invoke<{ enabled: boolean; path: string }>(
+        "sidecar_call",
+        {
+          method: "set_telemetry",
+          params: { on },
+        },
+      );
+      telemetryOn = next.enabled;
+      telemetryPath = next.path;
+    } catch (cause) {
+      telemetryError = String(cause);
+      telemetryOn = !on;
+    }
+  }
 </script>
 
 <Dialog
@@ -416,6 +459,20 @@
             >
           </form>
           {#if vaultNote}<p class="muted" role="status">{vaultNote}</p>{/if}
+          <p>
+            <button
+              type="button"
+              disabled={!saved?.general.vault}
+              onclick={() => (vaultEditor = true)}>Edit vault files</button
+            >
+          </p>
+          {#if vaultEditor && saved?.general.vault}
+            <CodeEditor
+              folder={saved.general.vault}
+              name="Vault"
+              onclose={() => (vaultEditor = false)}
+            />
+          {/if}
           {#if vaultError}<p class="error" role="alert">{vaultError}</p>{/if}
           <SettingRow title="Open on the last tab"
             >{#snippet help()}The Control Room opens on the tab you used last.{/snippet}
@@ -829,15 +886,23 @@
               {/each}
             </ul>
           {/if}
+          <SettingRow title="Local telemetry"
+            >{#snippet help()}Off by default. When on, the app counts usage in a
+              file on this computer. Nothing is sent anywhere.{/snippet}
+            <span class="row">
+              <Toggle
+                bind:checked={telemetryOn}
+                ariaLabel="Local telemetry"
+                label={telemetryOn ? "On" : "Off"}
+                onchange={(on) => void setTelemetry(on)}
+              />
+              {#if telemetryPath}<code>{telemetryPath}</code>{/if}
+            </span>
+          </SettingRow>
+          {#if telemetryError}<p class="error" role="alert">
+              {telemetryError}
+            </p>{/if}
         </section>
-        <div class="cards">
-          <StatusCard
-            name="Telemetry"
-            what="Anonymous usage numbers, off unless you turn them on."
-            status="Planned"
-            reason="Nothing is collected today."
-          />
-        </div>
       {:else if page === "Advanced"}
         <section class="control-section">
           <h3>Advanced</h3>

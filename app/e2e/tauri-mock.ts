@@ -105,6 +105,7 @@ export async function mockSidecar(
       const bootId = () =>
         (window as unknown as { __boot?: string }).__boot ?? "boot-1";
       let shellOn = false;
+      let telemetryOn = false;
       const NUMBER_LIMITS: Record<string, [number, number]> = {
         "ai.max_tool_calls": [1, 200],
         "memory.max_bytes": [1000, 1000000],
@@ -592,6 +593,11 @@ export async function mockSidecar(
           case "set_agent_shell":
             shellOn = Boolean(args.params?.on);
             return shellState();
+          case "telemetry":
+            return { enabled: telemetryOn, path: "/home/me/.hippocampus/telemetry.jsonl" };
+          case "set_telemetry":
+            telemetryOn = Boolean(args.params?.on);
+            return { enabled: telemetryOn, path: "/home/me/.hippocampus/telemetry.jsonl" };
           case "memory":
             return {
               notes: [

@@ -577,3 +577,16 @@ test("the notes are exported as one zip from Privacy and data, and the place is 
     ),
   ).toBeVisible();
 });
+
+test("local telemetry is off by default, and the Privacy page says nothing is sent", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const dialog = await openSettings(page);
+  await dialog.getByRole("tab", { name: "Privacy and data" }).click();
+  const toggle = dialog.getByRole("checkbox", { name: "Local telemetry" });
+  await expect(toggle).not.toBeChecked();
+  await expect(dialog.getByText("Nothing is sent anywhere.")).toBeVisible();
+  await toggle.check({ force: true });
+  await expect(toggle).toBeChecked();
+});

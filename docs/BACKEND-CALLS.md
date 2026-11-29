@@ -69,7 +69,7 @@ A name the file builds at run time is not listed.
 | `ui/settings/NetworkSection.svelte` | `network`, `set_network` | yes |
 | `ui/settings/NotionSection.svelte` | `notion_connect`, `notion_disconnect`, `notion_import`, `notion_search`, `notion_state` | yes |
 | `ui/settings/PluginsSection.svelte` | (built at run time) | yes |
-| `ui/settings/SettingsDialog.svelte` | `clear_activity`, `clear_crashes`, `crashes`, `doctor`, `export_notes`, `fleet`, `link_doctor`, `logs`, `set_agent_shell`, `set_number`, `set_vault`, `settings`, `settings_export`, `settings_import` | yes |
+| `ui/settings/SettingsDialog.svelte` | `clear_activity`, `clear_crashes`, `crashes`, `doctor`, `export_notes`, `fleet`, `link_doctor`, `logs`, `set_agent_shell`, `set_number`, `set_telemetry`, `set_vault`, `settings`, `settings_export`, `settings_import`, `telemetry` | yes |
 | `ui/settings/SkillsSection.svelte` | `open_skill_folder`, `remove_skill`, `skills` | yes |
 | `ui/settings/SlackSection.svelte` | `slack_connect`, `slack_conversations`, `slack_disconnect`, `slack_set`, `slack_state` | yes |
 | `ui/settings/TeamsSection.svelte` | `team_get`, `team_save`, `teams_state` | yes |
