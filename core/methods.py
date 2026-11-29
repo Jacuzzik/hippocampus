@@ -115,6 +115,7 @@ METHODS: dict[str, Method] = {
     "set_network": _m("Change the network mode."),
     "network": _m("The network mode."),
     "set_budget": _m("Change the token budgets."),
+    "set_agent_budget": _m("Change one agent's token caps. All zero removes them."),
     "budget": _m("Token use against the budgets."),
     "budget_allow": _m("Let a paused budget continue."),
     "set_agent_shell": _m("Turn the fenced shell for every agent on or off."),

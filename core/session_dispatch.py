@@ -135,6 +135,7 @@ class DispatchPart:
             "set_network": self.set_network,
             "set_vault": self.set_vault,
             "set_budget": self.set_budget,
+            "set_agent_budget": self.set_agent_budget,
             "activity": self.activity,
             "clear_activity": plain(self.clear_activity),
             "save_export": self.save_export,

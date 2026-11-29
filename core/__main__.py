@@ -214,6 +214,7 @@ class Session(
             None  # none installed: search by meaning is off
         )
         self.ledger = budgets.Ledger(storage / "usage.jsonl")
+        self.agent_budgets = budgets.load_agent_caps(storage / budgets.AGENT_CAPS_FILE)  # 7.22
         self.user_account = user_account.Account(storage)
         self.helpers = Helpers(self._helper_run, self._helper_event)
         network.set_mode(self.settings.network_mode)
@@ -301,7 +302,10 @@ class Session(
         if not isinstance(text, str) or not text.strip():
             raise ValueError('"chat" needs a non-empty "text"')
         chat_id = request.get("chat")  # the UI names each chat so it can match its events
-        over = None if self.allowance else self.budget_overrun()
+        agent_name = (
+            request.get("agent") if isinstance(request.get("agent"), str) else "hippoherman"
+        )
+        over = None if self.allowance else (self.budget_overrun() or self.agent_overrun(agent_name))
         if over is not None:
             self.note("budget", text=f"paused: {over.scope} {over.window} cap reached")
             return {"reply": "", "stopped": False, "budget": over.as_dict()}
@@ -309,9 +313,6 @@ class Session(
             raise ValueError("nothing is paused to continue")
         self.allowance = False
         messages, self.paused = self.paused, None
-        agent_name = (
-            request.get("agent") if isinstance(request.get("agent"), str) else "hippoherman"
-        )
         if request.get("continue") is not True:
             # The saved chat turns give the model the conversation so far (Claude's session keeps its own).
             messages = chat_history.model_turns(agent_name)
@@ -345,7 +346,7 @@ class Session(
             self.note("handoff", text=f"paused at {paused.limit} tool calls; Continue resumes it")
             return {"reply": "", "stopped": False, "limit": paused.limit}
         finally:
-            self.ledger.add("assistant", agent.tokens_used)
+            self.ledger.add("assistant", agent.tokens_used, by=agent_name)
         return {"reply": reply, "stopped": False}
 
     def confirm(self, request: dict[str, Any]) -> dict[str, Any]:
