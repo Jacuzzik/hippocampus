@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -40,6 +41,7 @@ AUTH_KEY = "sb_publishable_PCRx2rK7SQwNBAJRl_fY9w_05ttd0f3"
 # The website, where share links open (14.04) and the account page lives (14.03).
 SITE_URL = os.environ.get("HIPPOCAMPUS_SITE_URL", "https://hippocampus-app.vercel.app").rstrip("/")
 KEYCHAIN = "hippocampus-account"
+NOTES_BUCKET = "shared-notes"  # supabase/migrations/20261130_shared_notes_bucket.sql
 KEYCHAIN_USER = "session"
 CONSENT_FILE = "account.json"
 PLANS = ("free", "supporter")  # 14.05: every account starts on free
@@ -426,6 +428,42 @@ class Account:
         if not share_id or not all(c in "0123456789abcdef-" for c in share_id):
             raise ValueError("That is not a link id.")
         self._data(f"/rest/v1/shares?id=eq.{share_id}", method="DELETE")
+
+    # Shared notes on Storage (14.04): one private bucket, a folder per user, signed links that expire.
+    def storage_upload(self, name: str, data: bytes, content_type: str) -> str:
+        """Put one file in the user's own folder of the notes bucket; returns its path in the bucket."""
+        token, user = self._session()
+        if not user or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user) or "/" in name:
+            raise ValueError("That is not a file name for the account.")
+        path = f"{user}/{name}"
+        if not network.allows_model_calls():
+            raise ValueError("The network is off, so the account cannot be reached.")
+        request = urllib.request.Request(
+            f"{self.url}/storage/v1/object/{NOTES_BUCKET}/{path}",
+            data=data,
+            headers={
+                "apikey": self.key,
+                "Authorization": f"Bearer {token}",
+                "Content-Type": content_type,
+                "x-upsert": "false",
+            },
+            method="POST",
+        )
+        try:
+            self.fetch(request)
+        except Offline as error:
+            raise ValueError("Could not reach the account service.") from error
+        except Refused as error:
+            raise ValueError(f"The account service said no: {error}") from error
+        return path
+
+    def storage_sign(self, path: str, seconds: int) -> str:
+        """A link to one stored file that stops working after `seconds`."""
+        found = self._data(f"/storage/v1/object/sign/{NOTES_BUCKET}/{path}", {"expiresIn": seconds})
+        signed = str((found or {}).get("signedURL") or "")
+        if not signed.startswith("/object/sign/"):
+            raise ValueError("The account service did not make the link.")
+        return f"{self.url}/storage/v1{signed}"
 
     # Consent (14.12): both off until the user turns them on --------------------------------------
     def consent(self) -> dict[str, bool]:

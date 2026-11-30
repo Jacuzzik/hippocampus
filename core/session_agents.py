@@ -25,7 +25,6 @@ from core import (
 from core import handoff as handoff_note
 from core.session_shared import (
     DELIVERY_BODY_MAX,
-    _whole,
 )
 from core.settings import load_settings, save_engine
 from core.terminal import engine_problem
@@ -292,17 +291,19 @@ class AgentsPart:
         )
 
     def share_note(self, request: dict[str, Any]) -> dict[str, Any]:
-        """A password link to one note (14.04). Needs a signed-in account; the link opens on the website."""
-        password = request.get("password")
-        if not isinstance(password, str):
-            raise ValueError('"password" must be text')
-        minutes = _whole(request.get("minutes", share.DEFAULT_MINUTES), "minutes")
-        share.expiry(password, minutes)
+        """A link to one note on the account's storage (14.04): it expires after the chosen time, and a password
+        encrypts the note on this computer first. Needs a signed-in account."""
+        password = share.check_password(request.get("password"))
+        expires = share.choose_expiry(request)
         if not self.user_account.status().get("signed_in"):
-            share.request_link(password, minutes)  # raises Not set up: links need an account
+            raise ValueError("Sign in first, under Settings > Account.")
         text = self.note_text({"path": request.get("path")})["text"]
-        title = Path(str(request.get("path") or "Note")).stem
-        return self.user_account.share_create(title, text, password, minutes)
+        made = share.publish(self.user_account, text, password, expires)
+        return {
+            "url": made.url,
+            "expires_in": made.expires_in,
+            "needs_password": made.needs_password,
+        }
 
     # The account's sync and links (14.02, 14.04, 14.07); each runs only on the user's button press.
     def user_sync_save(self, request: dict[str, Any]) -> dict[str, Any]:

@@ -312,9 +312,9 @@ METHODS: dict[str, Method] = {
     "install_skill": _m("Install a skill from a folder."),
     "open_skill_folder": _m("Open the skills folder."),
     "share": _m(
-        "A password link to one note, on the account.",
+        "A link to one note on the account's storage. It expires after 1 hour, 1 day or 7 days "
+        '("expires"); a "password" of 8 or more characters encrypts the note first.',
         ("path", 'the note "path"'),
-        ("password", 'a "password" of 8 or more characters'),
     ),
     # Agents and their folders
     "agents": _m("The added agents."),
