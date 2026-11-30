@@ -1,8 +1,8 @@
 """Assistant memory notes: trimming long ones, and finding them by text or by meaning.
 
 A memory note is a note whose frontmatter says `created_by: assistant`.
-Meaning search needs an embedder (a model that turns text into vectors). None is installed,
-so it reports "Not set up" until one is given; text search always works.
+Meaning search needs an embedder (a model that turns text into vectors), found from a local Ollama
+server. Without one it falls back to text search and says why; text search always works.
 """
 
 import math
@@ -13,9 +13,7 @@ from core import safe_write
 
 MEMORY_LINE = "created_by: assistant"
 ARCHIVE_SUFFIX = "-archive"
-NOT_SET_UP = (
-    "No embedding model is installed, so search by meaning is not set up. Text search still works."
-)
+NOT_SET_UP = "Search by meaning needs Ollama with an embedding model. Text search still works."
 
 
 class NotSetUp(Exception):

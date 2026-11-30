@@ -1,11 +1,14 @@
 """Agents' memory notes: the list, the size meter and search."""
 
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from core import memory as memory_notes
+from core import semantic
+from core.memory import Embedder
 from core.session_shared import (
     DEFAULT_HIVE_DIR,
 )
@@ -84,6 +87,19 @@ class MemoryPart:
                 notes[note.path] = text
         return notes
 
+    def _meaning_embedder(self) -> Embedder | None:
+        """The embedder for meaning search: one set by the app, else an installed Ollama embedding
+        model. Ollama is asked at most once every 30 seconds; None when it has no such model."""
+        if self.embedder is not None:
+            return self.embedder
+        at, found = self.__dict__.get("_meaning_probe", (None, None))
+        now = time.monotonic()
+        if at is None or now - at >= 30:
+            model = semantic.installed_embedding_model()
+            found = semantic.OllamaEmbedder(model) if model else None
+            self._meaning_probe = (now, found)
+        return found
+
     def memory_search(self, request: dict[str, Any]) -> dict[str, Any]:
         mode = request.get("mode", "text")
         query = request.get("query")
@@ -95,8 +111,23 @@ class MemoryPart:
             return {"mode": mode, "hits": memory_notes.search_text(notes, query)}
         if mode != "meaning":
             raise ValueError('"mode" is "text" or "meaning"')
-        ranked = memory_notes.search_meaning(notes, query, self.embedder)
-        return {"mode": mode, "hits": [{"path": p, "score": round(s, 3)} for p, s in ranked]}
+        embedder = self._meaning_embedder()
+        if embedder is not None:
+            try:
+                ranked = memory_notes.search_meaning(notes, query, embedder)
+                return {
+                    "mode": mode,
+                    "hits": [{"path": p, "score": round(s, 3)} for p, s in ranked],
+                }
+            except semantic.NoModel:
+                pass  # Ollama stopped or lost its model since the probe: fall back below
+        # No embedding model: answer with text search and say why, instead of an error.
+        return {
+            "mode": "text",
+            "hits": memory_notes.search_text(notes, query),
+            "notice": memory_notes.NOT_SET_UP,
+        }
 
     def memory_status(self) -> dict[str, Any]:
-        return {**memory_notes.status(self.embedder), "max_bytes": self.settings.memory_max_bytes}
+        status = memory_notes.status(self._meaning_embedder())
+        return {**status, "max_bytes": self.settings.memory_max_bytes}

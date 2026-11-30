@@ -268,7 +268,7 @@ def test_text_search_works_and_meaning_search_says_not_set_up() -> None:
     notes = {"a.md": "Bought tea", "b.md": "Walked the dog"}
     assert memory.search_text(notes, "TEA") == ["a.md"]
     assert memory.status(None)["ready"] is False
-    with pytest.raises(NotSetUp, match="not set up"):
+    with pytest.raises(NotSetUp, match="needs Ollama"):
         memory.search_meaning(notes, "drink", None)
 
 
@@ -286,8 +286,9 @@ def test_meaning_search_ranks_with_an_embedder() -> None:
 
 
 def test_session_memory_search_reports_status_and_refuses_meaning_without_a_model(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("core.semantic.installed_embedding_model", lambda *a, **k: None)
     vault = tmp_path / "vault"
     vault.mkdir()
     (vault / "log.md").write_text(MEMORY.format(a="tea", b="b", c="c"), encoding="utf-8")
@@ -295,8 +296,12 @@ def test_session_memory_search_reports_status_and_refuses_meaning_without_a_mode
     session.open(vault)
     assert session.dispatch({"method": "memory_status"})["ready"] is False
     assert session.dispatch({"method": "memory_search", "query": "tea"})["hits"] == ["log.md"]
-    with pytest.raises(NotSetUp):
-        session.dispatch({"method": "memory_search", "query": "tea", "mode": "meaning"})
+    found = session.dispatch({"method": "memory_search", "query": "tea", "mode": "meaning"})
+    assert found["mode"] == "text" and found["hits"] == ["log.md"]
+    assert (
+        found["notice"]
+        == "Search by meaning needs Ollama with an embedding model. Text search still works."
+    )
 
 
 # --- jobs --------------------------------------------------------------------------------

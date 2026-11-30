@@ -18,6 +18,8 @@ from core import safe_write
 
 OLLAMA = "http://127.0.0.1:11434"
 MODEL = "nomic-embed-text"
+# Name parts that mark an installed model as an embedding model, used when MODEL is not installed.
+EMBED_HINTS = ("embed", "bge-", "minilm")
 TEXT_MAX = 2000
 NOTES_MAX = 5000
 
@@ -49,6 +51,35 @@ def ollama_embed(texts: list[str], model: str = MODEL) -> list[list[float]]:
             f"Ollama is not running here. Install it from ollama.com, run `ollama pull {model}`, then try again."
         ) from error
     return [list(map(float, v)) for v in data.get("embeddings") or []]
+
+
+def installed_embedding_model(host: str = OLLAMA, timeout: float = 1.0) -> str | None:
+    """The embedding model Ollama on this computer has: nomic-embed-text when present, else another
+    model (see EMBED_HINTS). None when Ollama does not answer or has no embedding model."""
+    try:
+        with urllib.request.urlopen(f"{host}/api/tags", timeout=timeout) as answer:  # noqa: S310
+            data = json.loads(answer.read())
+    except (OSError, ValueError):
+        return None
+    names = [
+        str(row.get("name") or row.get("model") or "")
+        for row in data.get("models") or []
+        if isinstance(row, dict)
+    ]
+    preferred = [n for n in names if n.split(":")[0] == MODEL]
+    others = [n for n in names if any(hint in n for hint in EMBED_HINTS)]
+    found = preferred or others
+    return found[0] if found else None
+
+
+class OllamaEmbedder:
+    """The Embedder that memory search uses: embeddings from one installed Ollama model."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return ollama_embed(texts, self.model)
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
