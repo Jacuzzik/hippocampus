@@ -307,7 +307,6 @@
     padding: 0;
     color: var(--color-text-muted);
     text-decoration: underline;
-    min-height: 0;
   }
 
   .sr {
