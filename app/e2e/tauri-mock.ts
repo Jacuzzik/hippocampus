@@ -292,6 +292,7 @@ export async function mockSidecar(
         assistant: { five_hour: 20000, daily: 50000, weekly: 0, monthly: 0 },
       };
       // Each agent with its own caps (kevin has a daily cap), kept as the fake sidecar's state.
+      let breakerLimits = { warn: 10000000, stop: 20000000 };
       let agentCaps: Record<string, { five_hour: number; daily: number; weekly: number; monthly: number }> = {
         kevin: { five_hour: 0, daily: 5000, weekly: 0, monthly: 0 },
       };
@@ -948,6 +949,20 @@ export async function mockSidecar(
             };
           case "budget":
             return budgetView();
+          case "breaker_limits":
+            return breakerLimits;
+          case "set_breaker_limits": {
+            // Refuses like core/session_settings.py: whole numbers from 1, stop above warn.
+            const warn = args.params?.warn as number;
+            const stop = args.params?.stop as number;
+            if (!Number.isInteger(warn) || warn < 1)
+              throw new Error('"warn" must be a whole number of 1 or more');
+            if (!Number.isInteger(stop) || stop < 1)
+              throw new Error('"stop" must be a whole number of 1 or more');
+            if (stop <= warn) throw new Error('"stop" must be above "warn"');
+            breakerLimits = { warn, stop };
+            return breakerLimits;
+          }
           case "set_agent_budget": {
             const name = String(args.params?.agent);
             const caps = args.params?.caps as (typeof agentCaps)[string];

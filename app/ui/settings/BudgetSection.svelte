@@ -35,6 +35,47 @@
   let newAgent = $state("");
   let error = $state<string | null>(null);
   let saved = $state(false);
+  // The circuit breaker's warn and stop token marks, shared by every agent (draft text).
+  let limits = $state({ warn: "", stop: "" });
+  let limitsError = $state<string | null>(null);
+  let limitsSaved = $state(false);
+
+  async function loadLimits(): Promise<void> {
+    try {
+      const found = await invoke<{ warn: number; stop: number }>(
+        "sidecar_call",
+        { method: "breaker_limits" },
+      );
+      limits = { warn: String(found.warn), stop: String(found.stop) };
+    } catch (cause) {
+      limitsError = String(cause);
+    }
+  }
+
+  // Both marks are sent together; the backend says why a pair is refused (for example, stop not above warn).
+  async function saveLimits(): Promise<void> {
+    limitsError = null;
+    limitsSaved = false;
+    const warn = limits.warn.trim();
+    const stop = limits.stop.trim();
+    if (!/^\d+$/.test(warn) || !/^\d+$/.test(stop)) {
+      limitsError = "A limit is a whole number.";
+      return;
+    }
+    try {
+      const found = await invoke<{ warn: number; stop: number }>(
+        "sidecar_call",
+        {
+          method: "set_breaker_limits",
+          params: { warn: Number(warn), stop: Number(stop) },
+        },
+      );
+      limits = { warn: String(found.warn), stop: String(found.stop) };
+      limitsSaved = true;
+    } catch (cause) {
+      limitsError = String(cause);
+    }
+  }
 
   async function load(): Promise<void> {
     try {
@@ -174,7 +215,10 @@
 
   // False until the first answer, so the loader shows and an empty list is not claimed too early.
   let loaded = $state(false);
-  onMount(() => void load().finally(() => (loaded = true)));
+  onMount(() => {
+    void load().finally(() => (loaded = true));
+    void loadLimits();
+  });
 </script>
 
 <section class="control-section" aria-labelledby="control-budget">
@@ -281,6 +325,43 @@
       />
       <button type="submit" disabled={!newAgent.trim()}>Add agent row</button>
     </form>
+    <h4>Token limits per agent</h4>
+    <p class="hint">
+      The circuit breaker's monthly marks for each agent. Past warn it warns;
+      past stop it halts the agent. Whole numbers, and stop must be above warn.
+    </p>
+    <form
+      class="row"
+      aria-label="Token limits per agent"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void saveLimits();
+      }}
+    >
+      <label>
+        Warn
+        <input
+          type="text"
+          inputmode="numeric"
+          size="10"
+          aria-label="Warn limit"
+          bind:value={limits.warn}
+        />
+      </label>
+      <label>
+        Stop
+        <input
+          type="text"
+          inputmode="numeric"
+          size="10"
+          aria-label="Stop limit"
+          bind:value={limits.stop}
+        />
+      </label>
+      <button type="submit">Save limits</button>
+      {#if limitsSaved}<span class="muted">Saved.</span>{/if}
+    </form>
+    {#if limitsError}<p class="error" role="alert">{limitsError}</p>{/if}
     <div class="row">
       <Button variant="primary" onclick={save}>Save caps</Button>
       <Button disabled={!budget.allowance && !reached} onclick={allowOne}

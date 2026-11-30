@@ -403,6 +403,30 @@ test("the budget lists the tokens each agent used today", async ({ page }) => {
   ]);
 });
 
+test("the budget sets the warn and stop token limits, and the backend's refusal shows", async ({
+  page,
+}) => {
+  await mockSidecar(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("tab", { name: "Budgets" }).click();
+  const limits = dialog.getByRole("form", { name: "Token limits per agent" });
+  await expect(limits.getByLabel("Warn limit")).toHaveValue("10000000");
+  await expect(limits.getByLabel("Stop limit")).toHaveValue("20000000");
+
+  await limits.getByLabel("Stop limit").fill("5000000");
+  await limits.getByRole("button", { name: "Save limits" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    '"stop" must be above "warn"',
+  );
+
+  await limits.getByLabel("Stop limit").fill("30000000");
+  await limits.getByRole("button", { name: "Save limits" }).click();
+  await expect(limits.getByText("Saved.")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
 test("a scheduled job can be run now and shows its result and new last-run time", async ({
   page,
 }) => {

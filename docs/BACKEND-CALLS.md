@@ -53,7 +53,7 @@ A name the file builds at run time is not listed.
 | `ui/settings/AppsSection.svelte` | `apps` | yes |
 | `ui/settings/AsksSection.svelte` | `answer`, `approvals_answer`, `approvals_rule_remove`, `approvals_state`, `asks`, `confirm` | yes |
 | `ui/settings/BriefingSection.svelte` | `agents`, `trail_notes` | no |
-| `ui/settings/BudgetSection.svelte` | `budget`, `budget_allow`, `set_agent_budget`, `set_budget` | yes |
+| `ui/settings/BudgetSection.svelte` | `breaker_limits`, `budget`, `budget_allow`, `set_agent_budget`, `set_breaker_limits`, `set_budget` | yes |
 | `ui/settings/CalendarLinkSection.svelte` | (built at run time) | yes |
 | `ui/settings/CapabilitiesSection.svelte` | `install_skill`, `remove_skill`, `skills` | yes |
 | `ui/settings/ConnectorsSection.svelte` | `connectors` | yes |
