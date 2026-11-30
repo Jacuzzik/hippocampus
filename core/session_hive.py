@@ -344,6 +344,7 @@ class HivePart:
                 self._write_fleet()
                 self._alert_new()
                 self._take_requests()
+                self.share_sweep()
                 self.slack_socket_tick()
                 self._take_commits()
                 # "user" is a valid receiver: an agent answers the user there (a calendar event's done or refuse).

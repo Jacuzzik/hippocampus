@@ -159,6 +159,8 @@ class DispatchPart:
             "install_skill": self.install_skill,
             "open_skill_folder": self.open_skill_folder,
             "share": self.share_note,
+            "share_list": self.share_list,
+            "share_revoke": self.share_revoke,
             "save_agents": self.save_agents,
             "save_key": self.save_key,
             "clear_key": self.clear_key,

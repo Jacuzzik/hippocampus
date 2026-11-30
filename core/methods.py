@@ -307,6 +307,11 @@ METHODS: dict[str, Method] = {
     "remove_skill": _m("Remove a skill."),
     "install_skill": _m("Install a skill from a folder."),
     "open_skill_folder": _m("Open the skills folder."),
+    "share_list": _m("The shared notes still on the account's storage, and when each link ends."),
+    "share_revoke": _m(
+        "Delete one shared note now, so its link stops working.",
+        ("id", "the link's id from share_list"),
+    ),
     "share": _m(
         "A link to one note on the account's storage. It expires after 1 hour, 1 day or 7 days "
         '("expires"); a "password" of 8 or more characters encrypts the note first.',

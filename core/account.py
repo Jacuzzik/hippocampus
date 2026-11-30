@@ -457,6 +457,15 @@ class Account:
             raise ValueError(f"The account service said no: {error}") from error
         return path
 
+    def storage_delete(self, path: str) -> None:
+        """Remove one stored file from the notes bucket. Only a file in the user's own folder can be named."""
+        _, user = self._session()
+        if not user or not path.startswith(f"{user}/") or "/" in path[len(user) + 1 :]:
+            raise ValueError("That is not a shared file of this account.")
+        if not network.allows_model_calls():
+            raise ValueError("The network is off, so the account cannot be reached.")
+        self._data(f"/storage/v1/object/{NOTES_BUCKET}/{path}", method="DELETE")
+
     def storage_sign(self, path: str, seconds: int) -> str:
         """A link to one stored file that stops working after `seconds`."""
         found = self._data(f"/storage/v1/object/sign/{NOTES_BUCKET}/{path}", {"expiresIn": seconds})

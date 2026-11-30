@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -299,11 +300,39 @@ class AgentsPart:
             raise ValueError("Sign in first, under Settings > Account.")
         text = self.note_text({"path": request.get("path")})["text"]
         made = share.publish(self.user_account, text, password, expires)
+        title = Path(str(request.get("path") or "Note")).stem
+        share.remember(self.share_ledger_path, made.path, title, time.time() + made.expires_in)
         return {
             "url": made.url,
             "expires_in": made.expires_in,
             "needs_password": made.needs_password,
         }
+
+    @property
+    def share_ledger_path(self) -> Path:
+        return (
+            self.storage / "shared-notes.json"
+        )  # what was shared and when each link ends; no note text
+
+    def share_list(self, request: dict[str, Any]) -> dict[str, Any]:
+        """The shared notes still on the account's storage, with when each link ends."""
+        return {"shares": share.listed(self.share_ledger_path, time.time())}
+
+    def share_revoke(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Delete one shared note now, so its link stops working. `id` comes from share_list."""
+        share_id = request.get("id")
+        if not isinstance(share_id, str) or not share_id:
+            raise ValueError('"share_revoke" needs "id" (from share_list)')
+        share.revoke(self.share_ledger_path, self.user_account, share_id)
+        return self.share_list({})
+
+    def share_sweep(self) -> None:
+        """Delete shared notes whose link has ended. Called by the delivery loop: once on start, then hourly."""
+        now = time.time()
+        if now - self.__dict__.get("share_swept_at", 0.0) < share.SWEEP_EVERY:
+            return
+        self.share_swept_at = now
+        share.sweep(self.share_ledger_path, self.user_account, now)
 
     # The account's sync and links (14.02, 14.04, 14.07); each runs only on the user's button press.
     def user_sync_save(self, request: dict[str, Any]) -> dict[str, Any]:

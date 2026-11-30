@@ -10,13 +10,19 @@ supabase/migrations/20261130_shared_notes_bucket.sql, which the project owner ap
 """
 
 import hashlib
+import json
+import logging
 import os
+import threading
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from core import safe_write
 
 MIN_PASSWORD = 8
 DEFAULT_EXPIRY = "1h"
@@ -26,6 +32,13 @@ MAGIC = b"HNOTE1\n"  # starts every encrypted note; plain notes are sent as they
 SALT_BYTES = 16
 NONCE_BYTES = 12
 SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+SWEEP_EVERY = (
+    60 * 60
+)  # seconds between sweeps of expired links (the delivery loop runs one on start, then hourly)
+log = logging.getLogger(__name__)
+_LEDGER_LOCK = (
+    threading.Lock()
+)  # the dispatch thread adds links while the delivery loop sweeps them
 
 
 class Account(Protocol):
@@ -33,12 +46,15 @@ class Account(Protocol):
 
     def storage_sign(self, path: str, seconds: int) -> str: ...
 
+    def storage_delete(self, path: str) -> None: ...
+
 
 @dataclass(frozen=True)
 class Link:
     url: str
     expires_in: int
     needs_password: bool
+    path: str = ""  # the file's path in the bucket, kept in the local list of shares
 
 
 def choose_expiry(request: dict[str, Any]) -> str:
@@ -102,4 +118,70 @@ def publish(account: Account, text: str, password: str | None, expires: str) -> 
     path = account.storage_upload(
         name, data, "application/octet-stream" if encrypted else "text/markdown"
     )
-    return Link(account.storage_sign(path, seconds), seconds, encrypted)
+    return Link(account.storage_sign(path, seconds), seconds, encrypted, path)
+
+
+# The local list of shares (what was shared, and when its link ends). A file is deleted from the bucket once its
+# link has expired; the list is in the user's storage folder and never holds the note or a password.
+def _read(ledger: Path) -> list[dict[str, Any]]:
+    if not ledger.exists():
+        return []
+    return [dict(r) for r in json.loads(ledger.read_text(encoding="utf-8")).get("shares", [])]
+
+
+def _write(ledger: Path, rows: list[dict[str, Any]]) -> None:
+    safe_write.write_text(ledger, json.dumps({"shares": rows}, indent=2))
+
+
+def remember(ledger: Path, path: str, note: str, expires_at: float) -> str:
+    """Add one shared file to the local list; returns its id (the file name in the bucket)."""
+    share_id = path.rsplit("/", 1)[-1]
+    with _LEDGER_LOCK:
+        rows = _read(ledger)
+        rows.append({"id": share_id, "path": path, "note": note, "expires_at": expires_at})
+        _write(ledger, rows)
+    return share_id
+
+
+def listed(ledger: Path, now: float) -> list[dict[str, Any]]:
+    """The shares still on the list: id, note name, when the link ends, and whether it has ended."""
+    with _LEDGER_LOCK:
+        rows = _read(ledger)
+    return [
+        {
+            "id": r["id"],
+            "note": r["note"],
+            "expires_at": r["expires_at"],
+            "expired": r["expires_at"] <= now,
+        }
+        for r in rows
+    ]
+
+
+def revoke(ledger: Path, account: Account, share_id: str) -> None:
+    """Delete one shared file from the bucket now, so its link stops working, and drop it from the list."""
+    with _LEDGER_LOCK:
+        rows = _read(ledger)
+        row = next((r for r in rows if r["id"] == share_id), None)
+        if row is None:
+            raise ValueError("That is not a shared link.")
+        account.storage_delete(row["path"])
+        _write(ledger, [r for r in rows if r["id"] != share_id])
+
+
+def sweep(ledger: Path, account: Account, now: float) -> int:
+    """Delete every shared file whose link has ended. A file that cannot be deleted yet stays on the list and is
+    tried again on the next sweep. Returns how many were deleted."""
+    with _LEDGER_LOCK:
+        rows = _read(ledger)
+        due = [r for r in rows if r["expires_at"] <= now]
+        gone: set[str] = set()
+        for row in due:
+            try:
+                account.storage_delete(row["path"])
+                gone.add(row["id"])
+            except ValueError as error:
+                log.warning("Could not delete an expired shared note %s: %s", row["id"], error)
+        if gone:
+            _write(ledger, [r for r in rows if r["id"] not in gone])
+    return len(gone)
