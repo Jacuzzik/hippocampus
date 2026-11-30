@@ -171,7 +171,7 @@ class DispatchPart:
             "set_agent_shell": self.set_agent_shell,
             "set_telemetry": self.set_telemetry,
             "set_number": self.set_number,
-            "breaker_limits": self.breaker_limits,
+            "breaker_limits": plain(self.breaker_limits),
             "set_breaker_limits": self.set_breaker_limits,
             "task_send": self.task_send,
             "settings_import": self.settings_import,

@@ -52,3 +52,17 @@ def test_a_missing_key_is_refused_before_anything_runs(
 
 def test_a_method_with_its_keys_runs(tmp_path: Path) -> None:
     assert session(tmp_path).dispatch({"method": "engine"})["provider"]
+
+
+def test_breaker_marks_read_and_save_with_numbers(tmp_path: Path) -> None:
+    """The window sends warn and stop as numbers. Reading them used to fail on a stray argument,
+    and saving them was refused by the key check, which only accepts text."""
+    one = session(tmp_path)
+    assert set(one.dispatch({"method": "breaker_limits"})) == {"warn", "stop"}
+    saved = one.dispatch({"method": "set_breaker_limits", "warn": 900, "stop": 1200})
+    assert saved == {"warn": 900, "stop": 1200}
+    assert one.dispatch({"method": "breaker_limits"}) == {"warn": 900, "stop": 1200}
+    with pytest.raises(ValueError, match="above"):
+        one.dispatch({"method": "set_breaker_limits", "warn": 900, "stop": 100})
+    with pytest.raises(ValueError, match="whole number"):
+        one.dispatch({"method": "set_breaker_limits", "warn": 0, "stop": 100})
