@@ -79,7 +79,7 @@ test("a connector that is not built yet is a Needs setup card with its reason an
   await dialog.getByRole("tab", { name: "Connectors" }).click();
   const slack = dialog.getByRole("article").filter({ hasText: "Slack" });
   await expect(slack).toContainText("Needs setup");
-  await expect(slack).toContainText("Needs: A token store");
+  await expect(slack).toContainText("Needs: An app token and a bot token");
 });
 
 test("searching settings jumps to the matching page", async ({ page }) => {
@@ -270,7 +270,7 @@ test("Connectors shows each connector's state and reason from the backend", asyn
   await expect(github).toContainText("gh auth login");
   const slack = panel.locator("article", { hasText: "Slack" });
   await expect(slack).toContainText("Needs setup");
-  await expect(slack).toContainText("No Slack calls are built yet");
+  await expect(slack).toContainText("Save the app token (xapp-)");
   await expect(panel.getByRole("button", { name: "Test again" })).toBeEnabled();
 });
 

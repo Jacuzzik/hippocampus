@@ -58,7 +58,7 @@
     {#if link.needs_password}
       <p class="muted">Send the password separately.</p>
       <p class="muted">
-        Password links open in the Hippocampus app only for now.
+        A link with a password cannot be opened yet: the page that asks for the password comes with the website.
       </p>
     {/if}
     <div class="row">
@@ -77,7 +77,7 @@
     >
     {#if password}
       <p class="muted">
-        Password links open in the Hippocampus app only for now.
+        A link with a password cannot be opened yet: the page that asks for the password comes with the website.
       </p>
     {/if}
     {#if passwordTooShort}

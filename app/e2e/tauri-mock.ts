@@ -385,8 +385,9 @@ export async function mockSidecar(
           name: "Slack",
           what: "One bot that answers in chosen channels and replies in threads.",
           state: "Needs setup",
-          reason: "No Slack calls are built yet.",
-          needs: "A token store and a message bridge in the backend",
+          reason:
+            "Save the app token (xapp-) and the bot token (xoxb-) under Settings.",
+          needs: "An app token and a bot token",
           details: [],
           checked: "2026-11-13T20:00:00+00:00",
         },
