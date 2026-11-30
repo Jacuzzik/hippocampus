@@ -2,6 +2,73 @@
 
 Audited by: hippo-full-audit (temp). Date: 2026-11-01.
 
+## Status 2026-11-30
+
+Checked against `ui-dashboards-fill` on 2026-11-30. The rest of this file is the original audit of 2026-11-01 (commit `96121a1`); its paths (`control/`, `owner/`, `regions/`) are old and not used as the current layout. Verdicts: **fixed** (the thing is gone or built, with the commit or check named), **not in the app** (hidden, kept for scripts, or never built), **blocked (owner)** (needs an account, key, service or host from the owner), **not checked** (no check in this pass).
+
+### FAKE items
+
+| Item (original audit) | Verdict | Commit or check |
+|---|---|---|
+| Card CTX bar, 8 empty segments | fixed | 6040a91, 33aee1b; `CTX_SEGMENTS` gone |
+| Added-card info BOSS, STATUS, CTX | fixed | e3944ab, b1cff76 (BOSS, online); 33aee1b (CTX) |
+| HIPPO info BOSS, CTX | not checked | `boss: NO_DATA` not searched |
+| Assistant "live · pty hippo" label | fixed | label gone |
+| AgentPanel "live · pty" label | fixed | label gone |
+| AgentPanel IDE, auto, Open buttons | fixed (IDE); not checked (auto, Open) | IDE: 580b473 |
+| AgentPanel Block tools, Stop after this step, 1:1 | fixed | Stop after this step gone; Block tools has a handler; 89dd464 |
+| AgentPanel note input and steer | not checked | |
+| AgentPanel Git, Messages, Traces tabs | fixed | Messages and Traces are real (L.26) |
+| AgentPanel text size − / 12px / + | fixed | 5.06 (stability round) |
+| AgentPanel voice, + files, + folder | fixed | "Dummy attachment" comment gone; voice button in the assistant: df97db3 |
+| Add agent colour swatch | fixed | 64882bc |
+| Add agent isolation select | fixed | 64882bc, 8aa9e78 (own worktree, opt-in) |
+| Add agent resume checkbox | not checked | |
+| Add agent goal (required, then unused) | fixed | 64882bc (goal shows on the card) |
+| Add agent autonomy preview | fixed | 13414b8 (levels map to real CLI flags) |
+
+### NOT SET UP items
+
+| Item (original audit) | Verdict | Commit or check |
+|---|---|---|
+| Assistant voice button ("no source") | fixed | df97db3 (voice input button) |
+| Card TALK buttons ("not set up") | fixed | 5.01 (stability round) |
+| Card CMD row ("—") | not checked | |
+| Added-card ONLINE dot ("—") | fixed | e3944ab, b1cff76 |
+| AgentPanel stats Cost, Tokens, Agent time, Context ("—") | not checked (Tokens per agent: cddc3f1, 83769c0) | |
+| AgentPanel status "Not reported" | not checked | honest text |
+| Terminal for providers other than Claude and Codex | not checked | Gemini and Ollama have context meters (6040a91); OpenCode routed (574f8fe) |
+| Dispatch "Assistant (Not set up)" | fixed | option gone |
+| Share: password, minutes, Make link | fixed | eae41ed (Supabase bucket), 9eeabdf (password, expiry, Revoke). Needs the migration `supabase/migrations/20261130_shared_notes_bucket.sql` applied by the owner: **blocked (owner)** for live use |
+| Teams: Start a team | not in the app | hidden to Settings > Planned (D.07) |
+| Capabilities: MCP servers and plugins | not in the app | hidden to Settings > Planned (D.07) |
+| Memory: search by meaning | fixed | dbf82ac, 31247cd (text search with a notice when no Ollama embedding model) |
+| Chat without a Claude key and without Ollama | blocked (owner) | 2c075cb, 03759c6: message says to add a key; needs the owner's key or Ollama |
+| Settings "Local model (Ollama)" row | fixed | 7.28 (Test servers, addresses) |
+
+### BUG items
+
+| Item (original audit) | Verdict | Commit or check |
+|---|---|---|
+| Added-card status shows the assistant's orb state | not checked | likely covered by e3944ab; not searched |
+| Switching tabs away kills the agent's CLI | fixed | 89dd464 (detach and reattach) |
+| Agent folder never created or used | fixed | 4ee9433 |
+| Model field not passed to the CLI | fixed | 574f8fe (test: model reaches each CLI) |
+| Autonomy preview promises a flag not passed | fixed | 13414b8 (checked against each CLI's `--help`) |
+| Provider "OpenAI" runs the Codex CLI | fixed | 574f8fe (OpenAI runs OpenCode) |
+| ActivityPanel says live but loads once | fixed | 5d47094 (timer) |
+| Duplicate card_list, card_create, card_update | fixed | one definition left in `core/__main__.py` |
+| `chat` uses the allowance before validating `continue` | not checked | |
+| Dead components OwnerPanel, AgentStatus, SettingsFloat, SettingsPanel | fixed | files gone (1.23) |
+
+### BACKEND WITHOUT UI items
+
+| Item (original audit) | Verdict | Commit or check |
+|---|---|---|
+| `open` method | not in the app | kept for scripts and tests (11.04) |
+| `cards`, `card_create`, `card_update` | fixed | Your cards board uses them: 18a37ae, 0010304 |
+| `save_webhook`, `delete_webhook`, `run_webhook` | fixed | create, delete and Test button (7.26) |
+
 ## Scope and method
 
 - **Source audited:** commit `96121a1` (branch `agent/worker-hippo-full-audit`, same HEAD as this worktree). Read-only; no source file, no `config/settings.toml` changed.
