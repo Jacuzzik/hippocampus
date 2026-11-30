@@ -246,6 +246,27 @@
     return every(loadBreakers, 15000);
   });
 
+  // Each agent's place in the fleet (fleet rows): the agent it reports to and whether its CLI is running.
+  type FleetRow = {
+    id: string;
+    boss: { id: string; name: string } | null;
+    online: boolean;
+  };
+  let fleetRows = $state<Record<string, FleetRow>>({});
+  function loadFleet(): void {
+    invoke<{ agents: FleetRow[] }>("sidecar_call", { method: "fleet" }).then(
+      (value) =>
+        (fleetRows = Object.fromEntries(
+          value.agents.map((row) => [row.id, row]),
+        )),
+      (cause) => console.error("Could not read the fleet", cause),
+    );
+  }
+  onMount(() => {
+    loadFleet();
+    return every(loadFleet, 15000);
+  });
+
   // Whether the gh tool is logged in, from the same check Settings, Connectors uses. Issues need it.
   let github = $state<{ state: string; reason: string } | null>(null);
   onMount(() => {
@@ -441,6 +462,23 @@
               >
             </div>
             {@render breakerLine(agent.id)}
+            <div class="fleet">
+              <div class="boss-box">
+                <span class="boss-label">BOSS</span>
+                <span class="boss-name"
+                  >{fleetRows[agent.id]?.boss?.name ?? "—"}</span
+                >
+              </div>
+              <span
+                class="online"
+                class:on={fleetRows[agent.id]?.online === true}
+                role="img"
+                aria-label={fleetRows[agent.id]?.online
+                  ? "Running"
+                  : "Not running"}
+                title={fleetRows[agent.id]?.online ? "Running" : "Not running"}
+              ></span>
+            </div>
             <div class="row">
               <span class="zone-tag">DANGER ZONE</span>
               <div class="row-btns">
@@ -691,6 +729,39 @@
   .breaker.constrain,
   .breaker.stop {
     border-color: var(--color-danger);
+  }
+
+  .fleet {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .boss-box {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-xs);
+  }
+  .boss-label {
+    opacity: 0.75;
+  }
+  .boss-name {
+    overflow-wrap: anywhere;
+  }
+  .online {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+  }
+  .online.on {
+    background: var(--color-success);
   }
 
   .meta {

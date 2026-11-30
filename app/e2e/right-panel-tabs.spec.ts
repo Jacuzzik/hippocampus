@@ -318,3 +318,67 @@ test("a tripped circuit breaker shows on the agent's Monitor card", async ({
     "Circuit breaker constrained: The same call 5 times in a row.",
   );
 });
+
+test("each Monitor card shows its boss and whether it is running", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      __agents: unknown[];
+      __fleetAgents: unknown[];
+    };
+    w.__agents = [
+      {
+        id: "kevin",
+        name: "Kevin",
+        character: "",
+        folder: "/home/me/kevin",
+        provider: "claude",
+        model: "",
+        command: "",
+        description: "",
+        goal: "",
+        autonomy: "full",
+        colour: "",
+        isolation: false,
+      },
+      {
+        id: "oscar",
+        name: "Oscar",
+        character: "",
+        folder: "/home/me/oscar",
+        provider: "claude",
+        model: "",
+        command: "",
+        description: "",
+        goal: "",
+        autonomy: "full",
+        colour: "",
+        isolation: false,
+      },
+    ];
+    w.__fleetAgents = [
+      { id: "hippoherman", status: "idle", boss: null, online: true },
+      {
+        id: "kevin",
+        status: "working",
+        boss: { id: "hippoherman", name: "Hippoherman" },
+        online: true,
+      },
+      { id: "oscar", status: "stopped", boss: null, online: false },
+    ];
+  });
+  await mockSidecar(page);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "monitor" }).click();
+  const region = page.getByRole("region", { name: "Monitor" });
+  const kevin = region.locator(".card").filter({ hasText: "Kevin" });
+  await expect(kevin.locator(".boss-name")).toHaveText("Hippoherman");
+  await expect(kevin.getByRole("img", { name: "Running" })).toHaveAttribute(
+    "title",
+    "Running",
+  );
+  const oscar = region.locator(".card").filter({ hasText: "Oscar" });
+  await expect(oscar.locator(".boss-name")).toHaveText("—");
+  await expect(oscar.getByRole("img", { name: "Not running" })).toBeVisible();
+});

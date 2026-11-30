@@ -485,7 +485,11 @@ export async function mockSidecar(
           throw new Error(`mock: ${args.method} is set to fail`);
         switch (args.method) {
           case "agents":
-            return { agents: savedAgents };
+            return {
+              agents:
+                (window as unknown as { __agents?: unknown[] }).__agents ??
+                savedAgents,
+            };
           case "save_agents":
             savedAgents = (args.params?.agents as unknown[]) ?? [];
             return { agents: savedAgents };
@@ -848,7 +852,11 @@ export async function mockSidecar(
               path: "/home/me/.hippocampus/office/fleet.json",
               requests: "/home/me/.hippocampus/office/requests",
               commits: "/home/me/.hippocampus/office/commits",
-              agents: [{ id: "hippoherman", status: "idle" }],
+              // Fleet rows (core/fleet.py); a test sets __fleetAgents to show other agents' boss and online state.
+              agents: (window as unknown as { __fleetAgents?: unknown[] })
+                .__fleetAgents ?? [
+                { id: "hippoherman", status: "idle", boss: null, online: true },
+              ],
             };
           // Note history, as core/session_notes.py answers it.
           case "note_history":
