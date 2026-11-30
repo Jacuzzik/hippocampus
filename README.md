@@ -101,6 +101,10 @@ These steps need accounts or programs that the app does not install for you.
 4. **Claude.** Either sign in with Claude Code, or save a Claude API key in Settings, Models and keys.
 5. **Ollama (optional).** Install Ollama for local chat. The default model is `qwen2.5:1.5b` (set in `config/settings.toml`). For search by meaning, also pull an embedding model, for example `ollama pull nomic-embed-text`. Without an embedding model, search uses plain text matching and shows a one-line notice.
 
+## What the app font does not reach
+
+The whole window uses one font from `design/tokens.json`, and a test fails the build if a screen uses another. Three things belong to the operating system, so the app cannot style them: the window title bar, the tray icon and its menu, and native dialogs such as the folder picker. They follow your system theme and font.
+
 ## Settings
 
 Settings can be changed in the app or by editing `config/settings.toml` by hand. Both read and write the same values. Changes apply at once and are logged. The file holds no secrets: keys go to the keychain.
