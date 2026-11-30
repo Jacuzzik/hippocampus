@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ai.network import MODES as NETWORK_MODES
+from core.breaker import TOKEN_TRIP, TOKEN_WARN
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS_PATH = ROOT / "config" / "settings.toml"
@@ -64,6 +65,9 @@ class Settings:
     delivery_seconds: int = 3
     # Addresses of the local model servers that differ from their defaults, keyed by provider. Loopback only.
     local_servers: dict[str, str] = field(default_factory=dict)
+    # The circuit breaker's monthly token marks per agent: warn at the first, stop at the second.
+    breaker_tokens_warn: int = TOKEN_WARN
+    breaker_tokens_stop: int = TOKEN_TRIP
 
 
 logger = logging.getLogger("hippocampus.core")
@@ -179,6 +183,18 @@ SCHEMA: tuple[dict[str, object], ...] = (
         "type": "text",
         "default": "",
         "help": "Address of LM Studio on this computer, for example http://127.0.0.1:1234/v1. Empty means the default.",
+    },
+    {
+        "key": "breaker.tokens_warn",
+        "type": "int",
+        "default": TOKEN_WARN,
+        "help": "Tokens an agent may use in a month before the circuit breaker warns.",
+    },
+    {
+        "key": "breaker.tokens_stop",
+        "type": "int",
+        "default": TOKEN_TRIP,
+        "help": "Tokens an agent may use in a month before the circuit breaker stops it. Above tokens_warn.",
     },
     {
         "key": "local_servers.vllm",
@@ -338,14 +354,24 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
         raise ValueError("telemetry.enabled must be true or false")
     delivery = data.get("inbox", {}).get("delivery_seconds", defaults.delivery_seconds)
     _in_range("inbox.delivery_seconds", delivery)
+    breaker = data.get("breaker", {})
     local_servers = {}
     for name, address in data.get("local_servers", {}).items():
         if name not in LOCAL_SERVERS:
             logger.warning("local_servers.%s is not a local server this app knows; ignored", name)
             continue
         local_servers[name] = _local_address(name, address)
+    warn = _in_range(
+        "breaker.tokens_warn", breaker.get("tokens_warn", defaults.breaker_tokens_warn)
+    )
+    stop = _in_range(
+        "breaker.tokens_stop", breaker.get("tokens_stop", defaults.breaker_tokens_stop)
+    )
+    _breaker_pair(warn, stop)
     return Settings(
         delivery_seconds=delivery,
+        breaker_tokens_warn=warn,
+        breaker_tokens_stop=stop,
         vault=(path.parent.parent / vault).resolve() if vault else None,
         provider=_provider(ai.get("provider", defaults.provider)),
         provider_model=str(ai.get("provider_model", defaults.provider_model)),
@@ -369,12 +395,16 @@ NUMBER_LIMITS: dict[str, tuple[int, int]] = {
     "ai.max_tool_calls": (1, 200),
     "memory.max_bytes": (1000, 1_000_000),
     "inbox.delivery_seconds": (1, 60),
+    "breaker.tokens_warn": (1, 1_000_000_000),
+    "breaker.tokens_stop": (1, 1_000_000_000),
 }
 # Where each of those lives on a Settings object.
 NUMBER_FIELDS = {
     "ai.max_tool_calls": "max_tool_calls",
     "memory.max_bytes": "memory_max_bytes",
     "inbox.delivery_seconds": "delivery_seconds",
+    "breaker.tokens_warn": "breaker_tokens_warn",
+    "breaker.tokens_stop": "breaker_tokens_stop",
 }
 
 
@@ -383,6 +413,12 @@ def _in_range(key: str, value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise ValueError(f"{key} must be a whole number from {low} to {high}")
     return value
+
+
+def _breaker_pair(warn: int, stop: int) -> None:
+    """The stop mark must be above the warn mark, or the breaker would stop an agent before it warns."""
+    if stop <= warn:
+        raise ValueError("breaker.tokens_stop must be above breaker.tokens_warn")
 
 
 def save_number(key: str, value: object, path: Path = SETTINGS_PATH) -> int:

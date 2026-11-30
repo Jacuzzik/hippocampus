@@ -20,7 +20,8 @@ CONTEXT_TRIP = 92
 CRASH_WINDOW_S = 15 * 60
 CRASH_TRIP = 3
 COOLDOWN_S = 10 * 60
-# Tokens this month in the agent's folder: a default the owner can change.
+# Tokens this month in the agent's folder: defaults, read from settings (breaker.tokens_warn and
+# breaker.tokens_stop) and passed to `assess`.
 TOKEN_WARN = 10_000_000
 TOKEN_TRIP = 20_000_000
 TOKENS_EVERY_S = 10 * 60  # the transcripts are read at most this often
@@ -79,6 +80,8 @@ def assess(
     crash_rows: list[dict[str, Any]],
     now: datetime | None = None,
     tokens: int | None = None,
+    token_warn: int = TOKEN_WARN,
+    token_trip: int = TOKEN_TRIP,
 ) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     reasons: list[dict[str, Any]] = []
@@ -110,8 +113,8 @@ def assess(
     crashes = _crashes(crash_rows, agent, now)
     if crashes >= CRASH_TRIP:
         add("crashing", True, f"It crashed {crashes} times in 15 minutes.", n=crashes)
-    if tokens is not None and tokens >= TOKEN_WARN:
-        add("spending", tokens >= TOKEN_TRIP, f"{tokens:,} tokens this month.", n=tokens)
+    if tokens is not None and tokens >= token_warn:
+        add("spending", tokens >= token_trip, f"{tokens:,} tokens this month.", n=tokens)
     return {"agent": agent, "level": level, "reasons": reasons}
 
 

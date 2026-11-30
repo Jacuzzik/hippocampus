@@ -140,6 +140,8 @@ class HivePart:
                     row["context_percent"],
                     crashes,
                     tokens=self._agent_tokens(folders, agent, now),
+                    token_warn=self.settings.breaker_tokens_warn,
+                    token_trip=self.settings.breaker_tokens_stop,
                 )
             else:
                 found = breaker.assess(agent, [], None, crashes)

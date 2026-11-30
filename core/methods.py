@@ -129,6 +129,12 @@ METHODS: dict[str, Method] = {
         "Change one whole-number setting.",
         ("key", 'the "key" of a setting'),
     ),
+    "breaker_limits": _m("The circuit breaker's monthly token marks per agent: warn and stop."),
+    "set_breaker_limits": _m(
+        "Change the circuit breaker's warn and stop token marks. Stop must be above warn.",
+        ("warn", 'the "warn" token count, 1 or more'),
+        ("stop", 'the "stop" token count, above warn'),
+    ),
     "set_engine": _m("Choose the main agent's provider and model."),
     "engine": _m("The main agent's provider and model."),
     "provider_status": _m("Which providers are usable here."),

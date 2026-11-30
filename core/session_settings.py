@@ -52,6 +52,7 @@ class SettingsPart:
             },
             "memory": {"max_bytes": s.memory_max_bytes},
             "inbox": {"delivery_seconds": s.delivery_seconds},
+            "breaker": self.breaker_limits(),
             "limits": {key: list(limits) for key, limits in NUMBER_LIMITS.items()},
             "shell": self.shell_state(),
             "schema": list(SCHEMA),
@@ -226,6 +227,30 @@ class SettingsPart:
         self.settings = replace(self.settings, **{NUMBER_FIELDS[key]: number})
         self.note("setting", text=f"{key} set to {number}")
         return {"key": key, "value": number}
+
+    def breaker_limits(self) -> dict[str, int]:
+        """The circuit breaker's monthly token marks per agent: warn and stop."""
+        return {
+            "warn": self.settings.breaker_tokens_warn,
+            "stop": self.settings.breaker_tokens_stop,
+        }
+
+    def set_breaker_limits(self, request: dict[str, Any]) -> dict[str, int]:
+        """Change both marks together. Each must be a whole number from 1 up, and stop must be above
+        warn; a refused pair writes nothing."""
+        warn, stop = request.get("warn"), request.get("stop")
+        for name, value in (("warn", warn), ("stop", stop)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f'"{name}" must be a whole number of 1 or more')
+        if stop <= warn:
+            raise ValueError('"stop" must be above "warn"')
+        save_number("breaker.tokens_warn", warn, self.settings_path)
+        save_number("breaker.tokens_stop", stop, self.settings_path)
+        self.settings = replace(self.settings, breaker_tokens_warn=warn, breaker_tokens_stop=stop)
+        self.note(
+            "setting", text=f"circuit breaker marks set to warn {warn:,}, stop {stop:,} tokens"
+        )
+        return self.breaker_limits()
 
     def telemetry_state(self) -> dict[str, Any]:
         """Whether local telemetry is on, where its file is, and what it records (7.31)."""
