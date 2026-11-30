@@ -8,7 +8,6 @@
   import { call } from "../settings/call";
   import {
     DEFAULT_DICTATION_HOTKEY,
-    matchesHotkey,
     savedDictationHotkey,
   } from "../dictationHotkey";
 
@@ -53,16 +52,10 @@
     listen("dictation-toggle", () => void toggle())
       .then((un) => (stop = un))
       .catch((cause) => console.warn("Dictation events are not listened to", cause));
-    const onKey = (e: KeyboardEvent): void => {
-      if (matchesHotkey(savedDictationHotkey(), e)) {
-        e.preventDefault();
-        void toggle();
-      }
-    };
-    window.addEventListener("keydown", onKey);
+    // Only the shell's system-wide key toggles (dictation-toggle). A window key listener here fired a
+    // second toggle for the same press, so dictation started and stopped at once.
     return () => {
       stop?.();
-      window.removeEventListener("keydown", onKey);
     };
   });
 </script>
