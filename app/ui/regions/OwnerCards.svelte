@@ -63,6 +63,22 @@
     await load();
   }
 
+  // 7.13: dragging a card to another column changes its status through card_update. A refused move shows on
+  // the card and the card is read again, so it snaps back to the saved column.
+  function startDrag(card: Card, event: DragEvent): void {
+    if (event.dataTransfer) {
+      event.dataTransfer.setData("text/plain", card.id);
+      event.dataTransfer.effectAllowed = "move";
+    }
+  }
+  function drop(status: string, event: DragEvent): void {
+    event.preventDefault();
+    const id = event.dataTransfer?.getData("text/plain");
+    const card = cards.find((item) => item.id === id);
+    if (!card || (card.status ?? "todo") === status) return;
+    void change(card, { status });
+  }
+
   // Depends on: the picked cards, which must all be done before this card can move to doing.
   function setDependency(card: Card, other: string, on: boolean): Promise<void> {
     const current = card.depends_on ?? [];
@@ -117,9 +133,13 @@
     None yet. Select text while editing a note and press Make card.
   </p>
 {:else}
-  <ul aria-label="Your cards">
-    {#each cards as card (card.id)}
-      <li>
+  <div class="board">
+  {#each STATUSES as status (status)}
+  <section class="column" aria-label={`${status} cards`} ondragover={(e) => e.preventDefault()} ondrop={(e) => drop(status, e)}>
+    <h3>{status} <span class="muted">{cards.filter((c) => (c.status ?? "todo") === status).length}</span></h3>
+    <ul>
+    {#each cards.filter((c) => (c.status ?? "todo") === status) as card (card.id)}
+      <li draggable="true" ondragstart={(e) => startDrag(card, e)}>
         {#if editing === card.id}
           <input aria-label="Edit card title" bind:value={editTitle} />
           <textarea aria-label="Edit card details" bind:value={editBody}></textarea>
@@ -161,7 +181,10 @@
         {/if}
       </li>
     {/each}
-  </ul>
+    </ul>
+  </section>
+  {/each}
+  </div>
 {/if}
 {#if error}<p class="muted" role="alert">{error}</p>{/if}
 
@@ -169,4 +192,9 @@
   .new-card { display: grid; gap: var(--space-2); margin-block: var(--space-2); }
   .new-card input, .new-card textarea { min-width: 0; padding: var(--space-2); color: var(--color-md-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font: inherit; }
   .new-card textarea { min-height: 4rem; resize: vertical; }
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-2); }
+  .column { min-height: 4rem; padding: var(--space-2); border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+  .column h3 { margin: 0 0 var(--space-2); text-transform: capitalize; }
+  .column ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .column li { padding: var(--space-2); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: grab; }
 </style>
