@@ -68,6 +68,8 @@ class Settings:
     # The circuit breaker's monthly token marks per agent: warn at the first, stop at the second.
     breaker_tokens_warn: int = TOKEN_WARN
     breaker_tokens_stop: int = TOKEN_TRIP
+    # Tokens one Claude Code run may use before it asks first (7.19); 0 means off.
+    gates_spend_run_tokens: int = 0
 
 
 logger = logging.getLogger("hippocampus.core")
@@ -195,6 +197,12 @@ SCHEMA: tuple[dict[str, object], ...] = (
         "type": "int",
         "default": TOKEN_TRIP,
         "help": "Tokens an agent may use in a month before the circuit breaker stops it. Above tokens_warn.",
+    },
+    {
+        "key": "gates.spend_run_tokens",
+        "type": "int",
+        "default": 0,
+        "help": "Tokens one Claude Code run may use before it asks you first; 0 turns the gate off.",
     },
     {
         "key": "local_servers.vllm",
@@ -368,10 +376,13 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
         "breaker.tokens_stop", breaker.get("tokens_stop", defaults.breaker_tokens_stop)
     )
     _breaker_pair(warn, stop)
+    gate_table = data.get("gates", {})
+    spend_run = _in_range("gates.spend_run_tokens", gate_table.get("spend_run_tokens", 0))
     return Settings(
         delivery_seconds=delivery,
         breaker_tokens_warn=warn,
         breaker_tokens_stop=stop,
+        gates_spend_run_tokens=spend_run,
         vault=(path.parent.parent / vault).resolve() if vault else None,
         provider=_provider(ai.get("provider", defaults.provider)),
         provider_model=str(ai.get("provider_model", defaults.provider_model)),
@@ -397,6 +408,7 @@ NUMBER_LIMITS: dict[str, tuple[int, int]] = {
     "inbox.delivery_seconds": (1, 60),
     "breaker.tokens_warn": (1, 1_000_000_000),
     "breaker.tokens_stop": (1, 1_000_000_000),
+    "gates.spend_run_tokens": (0, 1_000_000_000),
 }
 # Where each of those lives on a Settings object.
 NUMBER_FIELDS = {
@@ -405,6 +417,7 @@ NUMBER_FIELDS = {
     "inbox.delivery_seconds": "delivery_seconds",
     "breaker.tokens_warn": "breaker_tokens_warn",
     "breaker.tokens_stop": "breaker_tokens_stop",
+    "gates.spend_run_tokens": "gates_spend_run_tokens",
 }
 
 

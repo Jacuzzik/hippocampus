@@ -23,7 +23,7 @@ from typing import Any
 from ai import cli_sessions
 from core import approvals, autonomy, commit_queue, sandbox
 from core.mcp_config import default_servers
-from core.settings import HIVE_DIR, ROOT
+from core.settings import HIVE_DIR, ROOT, load_settings
 from tools.vault_mcp import VAULT_TOOLS, mcp_config
 
 logger = logging.getLogger("hippocampus.terminal")
@@ -911,21 +911,23 @@ def _command(
         servers.update(default_servers(folder))
     # "Ask first": each shell command and file change waits for an answer in the app, which shows the exact
     # command or diff (N.12). No answer means Claude Code's own prompt, never an approval.
-    hook = (
-        approvals.settings_flag(approvals_dir, agent, ROOT, sys.executable)
-        if level == "ask"
-        and approvals_dir is not None
-        and agent != "hippoherman"
-        and not block_tools
-        else []
-    )
+    # Human gates (7.19): a Claude agent under "Ask first" gets the hook for every change; any other Claude agent gets
+    # it for changes outside its folder. A run with a spend gate (Settings: gates.spend_run_tokens) is checked on each call.
+    gated = approvals_dir is not None and agent != "hippoherman" and not block_tools
+    spend = load_settings().gates_spend_run_tokens if provider == "claude" and gated else 0
+    hook: list[str] = []
+    if gated and level == "ask":
+        hook = approvals.settings_flag(approvals_dir, agent, ROOT, sys.executable, spend=spend)
+    elif gated and provider == "claude":
+        hook = approvals.settings_flag(
+            approvals_dir, agent, ROOT, sys.executable, mode="scope", spend=spend
+        )
     return [
         binary,
         flag,
         entry["id"],
         *(["--model", model] if model else []),
-        *perms,
-        *hook,
+        *approvals.merge_settings([*perms, *hook]),
         *vault_dir,
         *(["--mcp-config", json.dumps({"mcpServers": servers})] if servers else []),
         # Each switched-on plugin (D.07): its skills, commands, helpers and tool servers.

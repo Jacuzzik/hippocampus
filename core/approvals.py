@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from core import safe_write
+from core.gates import SCOPE_TOOLS
 
 TOOLS = ("Bash", "Edit", "Write", "MultiEdit", "NotebookEdit")
 DECISIONS = ("once", "folder", "deny")
@@ -64,6 +65,8 @@ def describe(tool: str, spec: dict[str, Any]) -> dict[str, str]:
     """What the request shows: the exact command, or the unified diff of the file it would change."""
     if tool == "Bash":
         return {"command": str(spec.get("command", ""))[:COMMAND_MAX], "file": "", "diff": ""}
+    if tool == "Spend":  # a human gate (7.19): the text says how many tokens the run has used
+        return {"command": str(spec.get("text", ""))[:COMMAND_MAX], "file": "", "diff": ""}
     name = str(spec.get("file_path") or spec.get("notebook_path") or "")
     try:
         old = Path(name).read_text(encoding="utf-8") if name and Path(name).is_file() else ""
@@ -213,25 +216,70 @@ def finish(base: Path, rid: str) -> None:
     (pending / f"{rid}.json").unlink(missing_ok=True)
 
 
-def hook_command(base: Path, agent: str, root: Path, python: str) -> str:
-    """The shell line Claude Code runs before each Bash, Edit or Write call for an agent that asks first."""
+def hook_command(
+    base: Path, agent: str, root: Path, python: str, *, mode: str = "ask", spend: int = 0
+) -> str:
+    """The shell line Claude Code runs before a tool call for an agent under a gate (see settings_flag)."""
     import shlex
 
+    extra = f" --mode {mode}" + (f" --spend {spend}" if spend else "")
     return (
         f"env PYTHONPATH={shlex.quote(str(root))} {shlex.quote(python)} -m core.approval_hook "
-        f"{shlex.quote(str(base))} {shlex.quote(agent)}"
+        f"{shlex.quote(str(base))} {shlex.quote(agent)}{extra}"
     )
 
 
-def settings_flag(base: Path, agent: str, root: Path, python: str) -> list[str]:
+def settings_flag(
+    base: Path,
+    agent: str,
+    root: Path,
+    python: str,
+    *,
+    mode: str = "ask",
+    spend: int = 0,
+) -> list[str]:
+    """The --settings flag that adds the gate hook to a Claude Code run.
+
+    mode "ask": every shell command and file change waits for the app (N.12). mode "scope": only file changes
+    outside the agent's folder wait (7.19). A run with a spend limit (spend > 0) also checks every tool call against it.
+    """
+    matcher = "*" if spend else "|".join(TOOLS if mode == "ask" else SCOPE_TOOLS)
     hook = {
-        "matcher": "|".join(TOOLS),
+        "matcher": matcher,
         "hooks": [
             {
                 "type": "command",
-                "command": hook_command(base, agent, root, python),
+                "command": hook_command(base, agent, root, python, mode=mode, spend=spend),
                 "timeout": WAIT_SECONDS + 60,
             }
         ],
     }
     return ["--settings", json.dumps({"hooks": {"PreToolUse": [hook]}})]
+
+
+def merge_settings(flags: list[str]) -> list[str]:
+    """The flags with every --settings JSON merged into one, so two sources (the autonomy flags and the gate hook)
+    can both be passed. Their PreToolUse hooks are kept together."""
+    out: list[str] = []
+    merged: dict[str, Any] = {}
+    at: int | None = None
+    i = 0
+    while i < len(flags):
+        if flags[i] == "--settings" and i + 1 < len(flags):
+            if at is None:
+                at = len(out)
+                out += ["--settings", ""]
+            for key, value in json.loads(flags[i + 1]).items():
+                if key == "hooks":
+                    hooks = merged.setdefault("hooks", {})
+                    for event, rows in value.items():
+                        hooks.setdefault(event, []).extend(rows)
+                else:
+                    merged[key] = value
+            i += 2
+            continue
+        out.append(flags[i])
+        i += 1
+    if at is not None:
+        out[at + 1] = json.dumps(merged)
+    return out

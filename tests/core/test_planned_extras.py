@@ -343,8 +343,11 @@ def test_only_agents_that_ask_first_get_the_approval_hook(
     ask = terminal._command("ada", "claude", level="ask", approvals_dir=tmp_path)
     assert "--settings" in ask and "core.approval_hook" in ask[ask.index("--settings") + 1]
     assert "PreToolUse" in ask[ask.index("--settings") + 1]
+    # Edits and full agents get the scope hook (7.19): only file changes outside their folder ask.
+    edits = terminal._command("ada", "claude", level="edits", approvals_dir=tmp_path)
+    assert "--mode scope" in " ".join(edits)
+    assert "core.approval_hook" in " ".join(edits) and "--mode ask" not in " ".join(edits)
     for argv in (
-        terminal._command("ada", "claude", level="edits", approvals_dir=tmp_path),
         terminal._command("hippoherman", "claude", level="ask", approvals_dir=tmp_path),
         terminal._command("ada", "claude", level="ask", block_tools=True, approvals_dir=tmp_path),
         terminal._command("ada", "claude", level="ask"),
