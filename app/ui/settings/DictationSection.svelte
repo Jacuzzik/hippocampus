@@ -29,16 +29,19 @@
   let error = $state("");
   let done = $state("");
   let busy = $state(false);
-  // 7.27: the hotkey is kept on this computer and moved in the shell (set_dictation_hotkey) when saved.
+  // 7.27: the hotkey is saved in the backend (dictation_set) and moved in the shell (set_dictation_hotkey).
+  // The field starts from the saved one, and the window keeps a copy for its own key checks.
   let hotkey = $state(savedDictationHotkey());
 
   async function saveHotkey(): Promise<void> {
     const accel = hotkey.trim() || DEFAULT_DICTATION_HOTKEY;
     await act(async () => {
-      await invoke("set_dictation_hotkey", { accel });
-      saveDictationHotkey(accel);
-      hotkey = accel;
-      done = `Dictation hotkey is now ${accel}.`;
+      const saved = await call<State>("dictation_set", { hotkey: accel });
+      await invoke("set_dictation_hotkey", { accel: saved.hotkey });
+      saveDictationHotkey(saved.hotkey);
+      view = saved;
+      hotkey = saved.hotkey;
+      done = `Dictation hotkey is now ${saved.hotkey}.`;
     });
   }
 
@@ -59,14 +62,20 @@
     model = next.configured_model;
   }
   onMount(
-    () => void act(async () => setView(await call<State>("dictation_state"))),
+    () =>
+      void act(async () => {
+        const next = await call<State>("dictation_state");
+        setView(next);
+        hotkey = next.hotkey;
+        saveDictationHotkey(next.hotkey);
+      }),
   );
 </script>
 
 <section class="control-section" aria-labelledby="dictation-title">
   <h3 id="dictation-title">Dictation</h3>
   <p class="hint">
-    Press {savedDictationHotkey()}, speak, and press it again: your words are
+    Press {view?.hotkey ?? savedDictationHotkey()}, speak, and press it again: your words are
     typed where your cursor is. It uses a speech-to-text program on this computer, so
     nothing is sent anywhere and no model is downloaded. The recording is
     deleted as soon as it is turned into text.
@@ -122,9 +131,10 @@
       <Button
         disabled={busy}
         onclick={() =>
-          void act(async () =>
-            setView(await call<State>("dictation_set", { mode, model })),
-          )}>Save</Button
+          void act(async () => {
+            const saved = await call<State>("dictation_set", { mode, model });
+            view = { ...saved, mode, model };
+          })}>Save</Button
       >
       <Button
         disabled={busy || !view.ready}

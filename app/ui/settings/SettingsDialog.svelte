@@ -75,6 +75,7 @@
     budgets: { max_tool_calls: number };
     memory: { max_bytes: number };
     inbox?: { delivery_seconds: number };
+    gates?: { spend_run_tokens: number };
     limits?: Record<string, [number, number]>;
     shell?: Shell;
   };
@@ -93,6 +94,8 @@
       if (key === "memory.max_bytes") saved.memory.max_bytes = done.value;
       if (key === "inbox.delivery_seconds")
         saved.inbox = { delivery_seconds: done.value };
+      if (key === "gates.spend_run_tokens")
+        saved.gates = { spend_run_tokens: done.value };
     } catch (cause) {
       numberError = String(cause);
     }
@@ -724,6 +727,19 @@
               disabled={!saved}
               onchange={(e) =>
                 void setNumber("inbox.delivery_seconds", e.currentTarget.value)}
+            />
+          </SettingRow>
+          <SettingRow title="Spend gate per run"
+            >{#snippet help()}Tokens one Claude Code run may use before it asks
+              you first. 0 turns the gate off. {range("gates.spend_run_tokens")}{/snippet}
+            <input
+              type="number"
+              aria-label="Spend gate tokens per run"
+              min="0"
+              value={saved?.gates?.spend_run_tokens ?? ""}
+              disabled={!saved}
+              onchange={(e) =>
+                void setNumber("gates.spend_run_tokens", e.currentTarget.value)}
             />
           </SettingRow>
           {#if numberError}<p class="error" role="alert">

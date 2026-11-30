@@ -24,7 +24,6 @@ from core.settings import (
     NUMBER_LIMITS,
     ROOT,
     SCHEMA,
-    SETTINGS_PATH,
     load_settings,
     save_agent_shell,
     save_local_server,
@@ -52,6 +51,7 @@ class SettingsPart:
             },
             "memory": {"max_bytes": s.memory_max_bytes},
             "inbox": {"delivery_seconds": s.delivery_seconds},
+            "gates": {"spend_run_tokens": s.gates_spend_run_tokens},
             "breaker": self.breaker_limits(),
             "limits": {key: list(limits) for key, limits in NUMBER_LIMITS.items()},
             "shell": self.shell_state(),
@@ -119,7 +119,7 @@ class SettingsPart:
     def set_local_server(self, request: dict[str, Any]) -> dict[str, Any]:
         """Set or clear (empty) the address of LM Studio or vLLM. Only loopback addresses are accepted."""
         provider = str(request.get("provider", ""))
-        servers = save_local_server(provider, str(request.get("address", "")), SETTINGS_PATH)
+        servers = save_local_server(provider, str(request.get("address", "")), self.settings_path)
         self.settings = replace(self.settings, local_servers=servers)
         self.note("setting", text=f"{provider} address changed")
         return {"servers": servers, "local": self.local_status()["servers"]}

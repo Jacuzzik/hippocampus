@@ -10,11 +10,13 @@
 
   // What starts work without you: the network state, scheduled jobs, context compaction and webhooks.
   type Job = { enabled: boolean };
-  type Webhook = { id: string; name: string; kind: string };
+  type Webhook = { id: string; name: string; kind: string; agent?: string };
+  type Agent = { id: string; name: string };
 
   let mode = $state<NetworkMode | null>(null);
   let jobs = $state<Job[]>([]);
   let webhooks = $state<Webhook[]>([]);
+  let agents = $state<Agent[]>([]);
   let error = $state<string | null>(null);
   // False until the first answer (or failure).
   let loaded = $state(false);
@@ -34,6 +36,7 @@
           method: "webhooks",
         })
       ).webhooks;
+      agents = (await invoke<{ agents: Agent[] }>("sidecar_call", { method: "agents" })).agents ?? [];
     } catch (cause) {
       error = String(cause);
     } finally {
@@ -47,6 +50,8 @@
   const KINDS = [{ id: "link_check", label: "Link check" }];
   let newName = $state("");
   let newKind = $state(KINDS[0]?.id ?? "link_check");
+  // "" means no agent: the result goes nowhere but the tool log. A chosen agent also gets it in its inbox.
+  let newAgent = $state("");
   let confirming = $state<string | null>(null);
 
   async function add(): Promise<void> {
@@ -56,7 +61,7 @@
       webhooks = (
         await invoke<{ webhooks: Webhook[] }>("sidecar_call", {
           method: "save_webhook",
-          params: { name, kind: newKind },
+          params: { name, kind: newKind, agent: newAgent },
         })
       ).webhooks;
       newName = "";
@@ -125,7 +130,9 @@
       <ul>
         {#each webhooks as hook (hook.id)}
           <li>
-            {hook.name} <span class="muted">runs {hook.kind}</span>
+            {hook.name} <span class="muted">runs {hook.kind}{hook.agent
+                ? `, result to ${agents.find((a) => a.id === hook.agent)?.name ?? hook.agent}`
+                : ""}</span>
             <Button
               variant="secondary"
               size="sm"
@@ -168,6 +175,15 @@
         <select bind:value={newKind}>
           {#each KINDS as kind (kind.id)}
             <option value={kind.id}>{kind.label}</option>
+          {/each}
+        </select>
+      </label>
+      <label
+        >Result goes to
+        <select bind:value={newAgent} aria-label="Agent for the result">
+          <option value="">No agent</option>
+          {#each agents as agent (agent.id)}
+            <option value={agent.id}>{agent.name}</option>
           {/each}
         </select>
       </label>
