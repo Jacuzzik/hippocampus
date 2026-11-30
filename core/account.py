@@ -119,6 +119,15 @@ def pkce() -> tuple[str, str]:
     return verifier, base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
+_SHARED_FILE = re.compile(r"[A-Za-z0-9_-]{1,64}\.(?:md|hnote)")  # a uuid name, never a path
+
+
+def _own_shared_file(user: str, path: str) -> bool:
+    """True only for `<this user's id>/<one plain file name>`: no other folder, no `..`, no nested path."""
+    folder, _, name = path.partition("/")
+    return folder == user and _SHARED_FILE.fullmatch(name) is not None
+
+
 class Account:
     def __init__(
         self,
@@ -433,7 +442,11 @@ class Account:
     def storage_upload(self, name: str, data: bytes, content_type: str) -> str:
         """Put one file in the user's own folder of the notes bucket; returns its path in the bucket."""
         token, user = self._session()
-        if not user or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user) or "/" in name:
+        if (
+            not user
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", user)
+            or not _SHARED_FILE.fullmatch(name)
+        ):
             raise ValueError("That is not a file name for the account.")
         path = f"{user}/{name}"
         if not network.allows_model_calls():
@@ -460,7 +473,7 @@ class Account:
     def storage_delete(self, path: str) -> None:
         """Remove one stored file from the notes bucket. Only a file in the user's own folder can be named."""
         _, user = self._session()
-        if not user or not path.startswith(f"{user}/") or "/" in path[len(user) + 1 :]:
+        if not user or not _own_shared_file(user, path):
             raise ValueError("That is not a shared file of this account.")
         if not network.allows_model_calls():
             raise ValueError("The network is off, so the account cannot be reached.")
@@ -468,6 +481,9 @@ class Account:
 
     def storage_sign(self, path: str, seconds: int) -> str:
         """A link to one stored file that stops working after `seconds`."""
+        _, user = self._session()
+        if not user or not _own_shared_file(user, path):
+            raise ValueError("That is not a shared file of this account.")
         found = self._data(f"/storage/v1/object/sign/{NOTES_BUCKET}/{path}", {"expiresIn": seconds})
         signed = str((found or {}).get("signedURL") or "")
         if not signed.startswith("/object/sign/"):
