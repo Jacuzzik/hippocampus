@@ -438,7 +438,7 @@ class ExtrasPart:
             **found,
             "recording": self._dictation().recording,
             "mode": saved.get("dictation_mode") or "type",
-            "hotkey": "Ctrl+Shift+D",
+            "hotkey": str(saved.get("dictation_hotkey") or dictation.HOTKEY_DEFAULT),
             "configured_model": str(saved.get("dictation_model") or ""),
         }
 
@@ -448,7 +448,10 @@ class ExtrasPart:
             raise ValueError('"mode" must be type or copy')
         if model and not Path(model).expanduser().is_file():
             raise ValueError("That model file does not exist.")
-        self._extras_save(dictation_mode=mode, dictation_model=model)
+        values: dict[str, object] = {"dictation_mode": mode, "dictation_model": model}
+        if request.get("hotkey") is not None:
+            values["dictation_hotkey"] = dictation.check_hotkey(request.get("hotkey"))
+        self._extras_save(**values)
         return self.dictation_state()
 
     def dictation_start(self) -> dict[str, Any]:

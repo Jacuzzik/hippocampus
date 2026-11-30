@@ -293,7 +293,9 @@ METHODS: dict[str, Method] = {
     ),
     "team_get": _m("Download a team's agents and notes.", ("team", "a team id")),
     "dictation_state": _m("Whether dictation is ready, what is missing, and what to install."),
-    "dictation_set": _m("Choose to type or copy the text, and the whisper.cpp model file."),
+    "dictation_set": _m(
+        "Choose to type or copy the text, the whisper.cpp model file, and the hotkey."
+    ),
     "dictation_start": _m("Start listening to the microphone."),
     "dictation_stop": _m("Stop listening, turn the speech into text locally, and type or copy it."),
     "doctor": _m("Health checks with what to do about each gap."),

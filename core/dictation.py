@@ -33,6 +33,45 @@ MODEL_DIRS = (
 Which = Callable[[str], str | None]
 
 
+HOTKEY_DEFAULT = "Ctrl+Alt+Space"
+HOTKEY_MODIFIERS = ("Ctrl", "Alt", "Shift", "Super")
+_HOTKEY_ALIASES = {
+    "control": "Ctrl",
+    "ctrl": "Ctrl",
+    "alt": "Alt",
+    "shift": "Shift",
+    "super": "Super",
+    "meta": "Super",
+    "win": "Super",
+}
+
+
+def check_hotkey(value: object) -> str:
+    """The dictation hotkey as saved: one or more modifiers, then one key, joined by '+' (e.g. Ctrl+Alt+Space).
+
+    Modifiers are put in the order Ctrl, Alt, Shift, Super. A single-letter key is saved in capitals, a named key with a capital first letter (Space, F5). Raises
+    ValueError in plain words when the text is not a usable hotkey.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("The hotkey is empty. Type a key with a modifier, such as Ctrl+Alt+Space.")
+    parts = [part.strip() for part in value.split("+")]
+    if len(parts) < 2 or not all(parts):
+        raise ValueError("A hotkey needs at least one modifier and a key, such as Ctrl+Alt+Space.")
+    *mods, key = parts
+    chosen: set[str] = set()
+    for mod in mods:
+        name = _HOTKEY_ALIASES.get(mod.casefold())
+        if name is None:
+            raise ValueError(f"{mod} is not a modifier. Use Ctrl, Alt, Shift or Super.")
+        if name in chosen:
+            raise ValueError(f"{name} is named twice in the hotkey.")
+        chosen.add(name)
+    if key.casefold() in _HOTKEY_ALIASES:
+        raise ValueError("The last part of the hotkey must be a key, not a modifier.")
+    key = key.upper() if len(key) == 1 else key[:1].upper() + key[1:]
+    return "+".join([m for m in HOTKEY_MODIFIERS if m in chosen] + [key])
+
+
 def _first(names: tuple[str, ...], which: Which) -> str | None:
     return next((n for n in names if which(n)), None)
 

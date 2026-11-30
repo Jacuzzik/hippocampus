@@ -317,6 +317,18 @@ def run_checks(side: Sidecar) -> list[tuple[str, str | None]]:
     )
 
     check(
+        "dictation_set saves a hotkey",
+        "dictation_set",
+        {"mode": "type", "hotkey": "ctrl+alt+space"},
+        expect_result(lambda r: r.get("hotkey") == "Ctrl+Alt+Space", "Ctrl+Alt+Space"),
+    )
+    check(
+        "dictation_set refuses a hotkey with no modifier",
+        "dictation_set",
+        {"hotkey": "Space"},
+        expect_error("modifier"),
+    )
+    check(
         "save_webhook tied to an agent keeps the agent",
         "save_webhook",
         {"name": "smoke-hook", "kind": "link_check", "agent": "smoke-agent"},
