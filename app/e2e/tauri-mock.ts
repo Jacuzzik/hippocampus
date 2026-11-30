@@ -497,6 +497,8 @@ export async function mockSidecar(
             };
           case "save_agents":
             savedAgents = (args.params?.agents as unknown[]) ?? [];
+            (window as unknown as { __savedAgents: unknown[] }).__savedAgents =
+              savedAgents;
             return { agents: savedAgents };
           case "graph":
             if (!vaultOpen) throw new Error("no vault is open");

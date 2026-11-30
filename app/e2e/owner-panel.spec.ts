@@ -508,3 +508,48 @@ test("the tab underline sits under the chosen tab and moves with it (L.27)", asy
     })
     .toBe(true);
 });
+
+test("an added agent can report to another added agent, and that lead is saved", async ({
+  page,
+}) => {
+  const bar = page.getByLabel("Agents");
+  await bar.getByRole("button", { name: "+ Add agent" }).click();
+  const first = page.getByRole("dialog", { name: "Add agent" });
+  await first.getByRole("textbox", { name: "Name", exact: true }).fill("Grace");
+  await first.getByRole("button", { name: "Next" }).click();
+  await first.getByLabel("Folder in workspaces").selectOption("IT");
+  await first.getByRole("button", { name: "Next" }).click();
+  await first.getByRole("button", { name: "claude-sonnet-5-5" }).click();
+  await first.getByRole("button", { name: "Next" }).click();
+  await first
+    .getByRole("textbox", { name: "Goal", exact: true })
+    .fill("Lead the notes");
+  await first.getByRole("button", { name: "Spawn" }).click();
+  await expect(bar.getByText("Grace")).toBeVisible();
+
+  await bar.getByRole("button", { name: "+ Add agent" }).click();
+  const add = page.getByRole("dialog", { name: "Add agent" });
+  await add.getByRole("textbox", { name: "Name", exact: true }).fill("Ada");
+  await add
+    .getByLabel("Reports to (optional)")
+    .selectOption({ label: "Grace" });
+  await add.getByRole("button", { name: "Next" }).click();
+  await add.getByLabel("Folder in workspaces").selectOption("IT");
+  await add.getByRole("button", { name: "Next" }).click();
+  await add.getByRole("button", { name: "claude-sonnet-5-5" }).click();
+  await add.getByRole("button", { name: "Next" }).click();
+  await add
+    .getByRole("textbox", { name: "Goal", exact: true })
+    .fill("Tidy the notes");
+  await add.getByRole("button", { name: "Spawn" }).click();
+  await expect(bar.getByText("Ada")).toBeVisible();
+
+  type Saved = { id: string; name: string; lead?: string };
+  const saved = await page.evaluate(
+    () => (window as unknown as { __savedAgents: Saved[] }).__savedAgents,
+  );
+  const grace = saved.find((a) => a.name === "Grace");
+  const ada = saved.find((a) => a.name === "Ada");
+  expect(grace?.id).toBeTruthy();
+  expect(ada?.lead).toBe(grace?.id);
+});

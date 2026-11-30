@@ -5,7 +5,7 @@
   import { report } from "../notices.svelte.ts";
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
-  import { addAgent } from "../owner/addedAgents.svelte";
+  import { addAgent, addedAgents } from "../owner/addedAgents.svelte";
   import {
     AGENT_MODELS,
     AGENT_PROVIDERS,
@@ -40,6 +40,7 @@
       autonomy: "full",
       colour: "",
       isolation: false,
+      lead: "",
     };
   }
 
@@ -215,6 +216,15 @@
 
   {#if step === 0}
     <label>Name <input type="text" bind:value={draft.name} /></label>
+    <label
+      >Reports to (optional)
+      <select bind:value={draft.lead}>
+        <option value="">Nobody: the orchestrator</option>
+        {#each addedAgents.list as agent (agent.id)}
+          <option value={agent.id}>{agent.name}</option>
+        {/each}
+      </select>
+    </label>
     <fieldset class="picker">
       <legend>Avatar</legend>
       <div class="faces">

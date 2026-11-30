@@ -570,6 +570,8 @@ export interface AgentDraft {
   colour?: string;
   /** Start the agent in its own git worktree when it is set up. */
   isolation?: boolean;
+  /** The id of the agent this one reports to (its lead), or empty for none. */
+  lead?: string;
 }
 
 /** The first problem with a step, or null when the step can be left. */
