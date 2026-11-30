@@ -229,21 +229,21 @@ Taken from the plan's order of work. Each step ends with its checks passing (pyt
 - **7.09** Semantic | Search shared memory by | DONE | none; needs an Ollama embedding model, else text search
 - **7.10** Hive | Agents write to an outbox; | DONE | none
 - **7.11** Single- | Only the harness commits | DONE | core/commit_queue.py is the single writer of commits
-- **7.12** Knowledge | Your documents and | PARTIAL | no index; search and read for txt, csv, pdf only
+- **7.12** Knowledge | Your documents and | DONE | index of txt, csv, pdf text, re-read only when a file changes; meaning search when Ollama has an embedding model; docx not indexed (python-docx is not a dependency)
 - **7.13** Kanban board | Tasks with dependencies, | DONE | owner cards board: drag between todo, doing, blocked, done (card_update); a refused move snaps back with its error; tasks.json stays read only
 - **7.14** Per-agent | A log of what each agent | DONE | none
-- **7.15** Automations | Scheduled missions with a | PARTIAL | only known job kinds can be added
+- **7.15** Automations | Scheduled missions with a | DONE | an agent-prompt schedule is a mission (K.15), with weekday times (Mon-Fri 09:00) and intervals; the notes jobs list keeps its two kinds
 - **7.16** Command | Live fleet monitoring, | DONE | none
 - **7.17** Skills | Shows what agents can | PARTIAL | catalogue search
 - **7.18** Built-in IDE | A code editor with file | DONE | none; edits agent folders and vault files
-- **7.19** Human gates | Spend, scope and | PARTIAL | spend and scope gates
+- **7.19** Human gates | Spend, scope and | PARTIAL | spend gate (gates.spend_run_tokens, 0 = off) and scope gate built for Claude Code through the approval hook; Codex and Gemini have no hook; no Settings field yet
 - **7.20** Autonomy | Controls how far each | DONE | none
 - **7.21** Circuit | Escalates from steering to | DONE | none
 - **7.22** Budgets and | Per-agent token budgets, | PARTIAL | cost caps per agent (needs a price per agent)
 - **7.23** Temps | Short-lived agents for one | DONE | none
-- **7.24** Clearing and | Compacts when context | PARTIAL | Compact and Clear only for Claude Code
+- **7.24** Clearing and | Compacts when context | PARTIAL | context_action sends /compact and /clear (Claude), /compact and /new (Codex), /compress and /clear (Gemini); the card buttons still show for Claude only
 - **7.25** Slack | One bot answers in chosen | PARTIAL | test against a real Slack app (owner tokens)
-- **7.26** Webhooks | Inbound webhooks (GitHub, | PARTIAL | tie webhooks to an agent
+- **7.26** Webhooks | Inbound webhooks (GitHub, | PARTIAL | a webhook can name an agent; its run result goes to that agent's inbox; no agent picker in the window yet
 - **7.27** Local | A hotkey dictates into any | PARTIAL | hotkey Ctrl+Alt+Space, set in Settings > Dictation; the backend still reports Ctrl+Shift+D (core/session_extras.py dictation_state) until dictation_set saves the hotkey
 - **7.28** Own keys and | Per-provider API keys plus | DONE | none; addresses on this computer only
 - **7.29** Setup | First-run setup, a page | DONE | Setup steps: notes folder, AI provider or key, agent program, then optional dictation and Slack; Next, Back and Skip, remembered; Show all checks for the full list
