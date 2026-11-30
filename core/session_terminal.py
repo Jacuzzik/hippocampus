@@ -10,6 +10,7 @@ from core import (
     autonomy,
     briefing,
     commit_queue,
+    context_commands,
     note_actions,
     pins,
     sandbox,
@@ -91,6 +92,19 @@ class TerminalPart:
         else:
             self.terminals.stop(agent)
         return {"ok": True}
+
+    def context_action(self, request: dict[str, Any]) -> dict[str, Any]:
+        """Compact or clear an agent's chat with its own CLI's command (7.24). `line` is None when the CLI has
+        none for the action, or the agent is not running: the caller then hands off and restarts it."""
+        agent = request.get("agent")
+        if not isinstance(agent, str) or not agent:
+            raise ValueError('"context_action" needs an "agent" id')
+        cli = context_commands.cli_of(self.terminals.info(agent)["command"] or "")
+        line = context_commands.command(cli, str(request.get("action") or ""))
+        if line is None:
+            return {"cli": cli, "line": None}
+        self.terminals.send_line(agent, line)
+        return {"cli": cli, "line": line}
 
     def remote_status(self, request: dict[str, Any]) -> dict[str, Any]:
         return self.terminals.remote_status(request["agent"])

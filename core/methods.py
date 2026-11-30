@@ -77,6 +77,11 @@ METHODS: dict[str, Method] = {
     "keys": _m("Which provider keys are saved (last four characters only)."),
     "save_key": _m("Save one provider key."),
     "clear_key": _m("Remove one provider key."),
+    "context_action": _m(
+        "Compact or clear an agent's chat with its own CLI's command. No line back means the CLI has none: hand off and restart.",
+        _AGENT,
+        ("action", '"compact" or "clear"'),
+    ),
     # Chat and tools
     "chat": _m("Send a message to the assistant."),
     "confirm": _m("Approve or refuse a pending tool call."),

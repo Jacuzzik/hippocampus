@@ -317,6 +317,19 @@ def run_checks(side: Sidecar) -> list[tuple[str, str | None]]:
     )
 
     check(
+        "context_action with no running agent hands off (no command line)",
+        "context_action",
+        {"agent": "smoke-agent", "action": "compact"},
+        expect_result(lambda r: r.get("line") is None, "no line when nothing runs"),
+    )
+    check(
+        "context_action refuses an unknown action",
+        "context_action",
+        {"agent": "smoke-agent", "action": "restart"},
+        expect_error('"action"'),
+    )
+
+    check(
         "chat with no keys says to add a key",
         "chat",
         {"chat": "smoke-chat", "text": "hello"},

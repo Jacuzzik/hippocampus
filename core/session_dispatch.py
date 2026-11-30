@@ -164,6 +164,7 @@ class DispatchPart:
             "save_agents": self.save_agents,
             "save_key": self.save_key,
             "clear_key": self.clear_key,
+            "context_action": self.context_action,
             "save_webhook": self.save_webhook,
             "delete_webhook": self.delete_webhook,
             "run_webhook": self.run_webhook,
