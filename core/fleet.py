@@ -2,8 +2,10 @@
 
 Format 1, stable: {"format": 1, "updated": <epoch seconds>, "agents": [row, ...]} with each row
 {"id", "name", "status", "model", "context_percent", "inbox", "started", "last_output", "crashed",
-"breaker", "stage"}, where "breaker" is the circuit breaker's level ("healthy", "warn" or "tripped") and
-"stage" its step on the ladder ("healthy", "steer", "constrain" or "stop").
+"boss", "online", "breaker", "stage"}, where "breaker" is the circuit breaker's level ("healthy", "warn" or
+"tripped") and "stage" its step on the ladder ("healthy", "steer", "constrain" or "stop").
+"boss" is the agent this one reports to, {"id", "name"}, or null for the top agent. "online" is true while
+its CLI process is running.
 "status" is "working", "idle", "stopped" or "crashed"; times are epoch seconds or null. Keys and
 commands are never written. The file is rewritten only when a row changes, through a temporary file
 and a rename, so a reader never sees half a file.
@@ -28,6 +30,7 @@ def row(
     inbox: int,
     started: float | None,
     last_output: float | None,
+    boss: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     crashed = info.get("crashed")
     if info.get("status") is None:
@@ -45,6 +48,8 @@ def row(
         "started": round(started, 1) if running and started else None,
         "last_output": round(last_output, 1) if running and last_output else None,
         "crashed": crashed if status == "crashed" else None,
+        "boss": boss,
+        "online": running,
     }
 
 
@@ -55,6 +60,7 @@ def build(
     inbox: Callable[[str], int],
     started: dict[str, float],
     last_output: dict[str, float],
+    boss: Callable[[str], dict[str, str] | None] = lambda _agent: None,
 ) -> list[dict[str, Any]]:
     rows = []
     for agent, name in agents:
@@ -69,6 +75,7 @@ def build(
                 inbox(agent),
                 started.get(agent),
                 last_output.get(agent),
+                boss(agent),
             )
         )
     return rows

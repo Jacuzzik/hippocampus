@@ -94,3 +94,47 @@ def test_remote_control_status_is_read_from_the_terminal_screen(tmp_path: Path) 
         "url": "https://claude.ai/code/session_x1",
     }
     terms.procs.clear()
+
+
+def test_each_row_says_who_it_reports_to_and_whether_its_cli_is_running() -> None:
+    boss = {"id": "hippoherman", "name": "Hippoherman"}
+    rows = {
+        r["id"]: r
+        for r in fleet.build(
+            [("a", "Ada"), ("b", "Bo"), ("c", "Cy"), ("d", "Di")],
+            _info,
+            lambda agent: 42,
+            lambda agent: 0,
+            {},
+            {},
+            lambda agent: None if agent == "d" else boss,
+        )
+    }
+    assert rows["a"]["online"] is True and rows["d"]["online"] is True
+    assert rows["b"]["online"] is False and rows["c"]["online"] is False
+    assert rows["a"]["boss"] == boss and rows["d"]["boss"] is None
+    assert rows["b"]["boss"] == boss
+    assert "boss" in _rows()[0] and _rows()[0]["online"] is True
+
+
+def test_the_fleet_call_names_the_orchestrator_as_boss_of_an_added_agent(tmp_path: Path) -> None:
+    from core import added_agents
+
+    session = sidecar.Session(tmp_path, Settings())
+    added_agents.save(
+        session.agents_path,
+        [
+            {"id": "ada", "name": "Ada"},
+            {"id": "bo", "name": "Bo", "lead": "ada"},
+            {"id": "cy", "name": "Cy", "lead": "nobody"},
+            {"id": "dee", "name": "Dee", "lead": "dee"},
+        ],
+    )
+    rows = {r["id"]: r for r in session.dispatch({"method": "fleet"})["agents"]}
+    orchestrator = {"id": "hippoherman", "name": "Hippoherman"}
+    assert rows["hippoherman"]["boss"] is None
+    assert rows["ada"]["boss"] == orchestrator
+    assert rows["bo"]["boss"] == {"id": "ada", "name": "Ada"}
+    assert rows["cy"]["boss"] == orchestrator  # a lead that does not exist falls back
+    assert rows["dee"]["boss"] == orchestrator  # an agent is never its own lead
+    assert all(r["online"] is False for r in rows.values())

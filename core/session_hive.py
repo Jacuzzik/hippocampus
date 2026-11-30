@@ -39,6 +39,20 @@ class HivePart:
             if a.get("id")
         ]
         terminals = self.terminals
+        names = dict([("hippoherman", "Hippoherman"), *added])
+        leads = {
+            str(a["id"]): str(a["lead"])
+            for a in added_agents.load(self.agents_path)
+            if a.get("id") and a.get("lead")
+        }
+
+        def boss(agent: str) -> dict[str, str] | None:
+            """The lead when one is set and exists, else the orchestrator; the orchestrator has none."""
+            for target in (leads.get(agent), "hippoherman"):
+                if target and target != agent and target in names:
+                    return {"id": target, "name": names[target]}
+            return None
+
         return fleet.build(
             [("hippoherman", "Hippoherman"), *added],
             terminals.info,
@@ -46,6 +60,7 @@ class HivePart:
             lambda agent: len(inbox.pending(self.hive_path, agent)),
             terminals.started_at,
             terminals.last_output,
+            boss,
         )
 
     def context_state(self, agent: str) -> dict[str, Any]:
