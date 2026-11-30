@@ -67,14 +67,13 @@ def test_build_router_picks_claude_only_with_a_key(monkeypatch: pytest.MonkeyPat
     assert build_router(settings, "k").primary is not None
 
 
-def test_a_saved_claude_key_is_called_directly_before_the_cli(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_claude_login_is_used_before_a_saved_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ai.router.cli_ready", lambda: True)
+    assert type(build_router(Settings(), "k").primary).__name__ == "ClaudeCliProvider"
+    monkeypatch.setattr("ai.router.cli_ready", lambda: False)
     primary = build_router(Settings(), "k").primary
     assert primary is not None and primary.name == "claude"
     assert type(primary).__name__ == "ClaudeProvider"
-    assert type(build_router(Settings(), None).primary).__name__ == "ClaudeCliProvider"
 
 
 @pytest.mark.parametrize(

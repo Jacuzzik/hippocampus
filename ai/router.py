@@ -86,14 +86,12 @@ def _primary(
     settings: Settings, api_key: str | None, agent: str = "hippoherman"
 ) -> Provider | None:
     if settings.provider == "claude":
-        # A saved API key is called directly; the Claude Code login is used only when no key is saved.
-        if api_key:
-            return ClaudeProvider(api_key, settings.claude_model)
+        # The Claude Code CLI with the user's own login comes first; a saved API key is used only when there is no login.
         if cli_ready():
             return ClaudeCliProvider(
                 settings.claude_model, agent, vault=str(settings.vault) if settings.vault else None
             )
-        return None
+        return ClaudeProvider(api_key, settings.claude_model) if api_key else None
     preset = PRESETS[settings.provider]
     key = get_key(settings.provider)
     if preset.needs_key and not key:
