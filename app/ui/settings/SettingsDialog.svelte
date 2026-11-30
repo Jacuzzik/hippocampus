@@ -3,6 +3,7 @@
   import UpdatesSection from "./UpdatesSection.svelte";
   import DemoSection from "./DemoSection.svelte";
   import VaultWindowSection from "./VaultWindowSection.svelte";
+  import { recentVaults, rememberVault } from "./recentVaults";
   import DictationSection from "./DictationSection.svelte";
   import UsageSection from "./UsageSection.svelte";
   import CalendarLinkSection from "./CalendarLinkSection.svelte";
@@ -195,8 +196,9 @@
   let vaultNote = $state<string | null>(null);
   let vaultError = $state<string | null>(null);
   let vaultEditor = $state(false);
-  async function changeVault(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  // 7.07: vaults opened before, to switch back to in one click.
+  let recent = $state<string[]>(recentVaults());
+  async function openVault(folder: string): Promise<void> {
     vaultBusy = true;
     vaultNote = vaultError = null;
     try {
@@ -204,10 +206,11 @@
         "sidecar_call",
         {
           method: "set_vault",
-          params: { vault: vaultDraft.trim() },
+          params: { vault: folder },
         },
       );
       if (saved) saved.general.vault = opened.vault;
+      recent = rememberVault(opened.vault);
       vaultNote = `Opened ${opened.vault}. The graph and note list update in a few seconds.`;
       vaultDraft = "";
     } catch (cause) {
@@ -215,6 +218,10 @@
     } finally {
       vaultBusy = false;
     }
+  }
+  function changeVault(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    return openVault(vaultDraft.trim());
   }
 
   // The error log on disk, newest first. An older backend without it falls back to this window's rows.
@@ -459,6 +466,19 @@
             >
           </form>
           {#if vaultNote}<p class="muted" role="status">{vaultNote}</p>{/if}
+          {#if recent.some((folder) => folder !== saved?.general.vault)}
+            <p class="muted">Recent vaults</p>
+            <ul aria-label="Recent vaults">
+              {#each recent.filter((folder) => folder !== saved?.general.vault) as folder (folder)}
+                <li>
+                  <code>{folder}</code>
+                  <button type="button" disabled={vaultBusy} onclick={() => void openVault(folder)}
+                    >Switch</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          {/if}
           <p>
             <button
               type="button"
