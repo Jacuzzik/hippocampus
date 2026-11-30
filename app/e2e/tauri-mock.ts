@@ -225,6 +225,10 @@ export async function mockSidecar(
       (
         window as unknown as { __sidecarEvent?: (payload: unknown) => void }
       ).__sidecarEvent = (payload) => emit("sidecar-event", payload);
+      // Tests call this to act out a shell event, such as the system-wide dictation key (dictation-toggle).
+      (
+        window as unknown as { __emitEvent?: (name: string, payload: unknown) => void }
+      ).__emitEvent = emit;
 
       const diff =
         "--- /dev/null\n+++ b/ideas/new.md\n@@ -0,0 +1 @@\n+# New idea\n";
@@ -1179,6 +1183,19 @@ export async function mockSidecar(
           }
           case "terminal_resize":
             return { ok: true };
+          case "context_action": {
+            // Mirrors core/context_commands.py: the CLI's own command is typed (text, then Enter); no line when none.
+            const w = window as unknown as { __cliCommand?: string; __typed?: string[] };
+            const cli = (w.__cliCommand ?? "").trim().split(/\s+/)[0]?.split("/").pop() ?? "";
+            const table: Record<string, Record<string, string>> = {
+              claude: { compact: "/compact", clear: "/clear" },
+              codex: { compact: "/compact", clear: "/new" },
+              gemini: { compact: "/compress", clear: "/clear" },
+            };
+            const line = table[cli]?.[String(args.params?.action)] ?? null;
+            if (line) (w.__typed ??= []).push(line, "\r");
+            return { cli, line };
+          }
           case "terminal_context": {
             // A test sets window.__contextEstimated to act out a CLI that does not report its context.
             const estimated = Boolean(
@@ -1465,7 +1482,10 @@ export async function mockSidecar(
                     },
                   ],
               recording: false,
-              hotkey: "Ctrl+Alt+Space",
+              hotkey:
+                args.method === "dictation_set" && args.params?.hotkey
+                  ? String(args.params.hotkey)
+                  : "Ctrl+Alt+Space",
               mode: extras.dictation.mode,
               configured_model: extras.dictation.configured_model,
             };
@@ -2334,6 +2354,7 @@ export async function mockSidecar(
               id: `hook-${hookRows.length + 1}`,
               name: String(args.params?.name),
               kind: String(args.params?.kind),
+              ...(args.params?.agent ? { agent: String(args.params.agent) } : {}),
             });
             return { webhooks: hookRows };
           case "run_webhook":

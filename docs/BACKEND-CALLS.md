@@ -28,7 +28,7 @@ A name the file builds at run time is not listed.
 | `ui/overlays/SearchEverything.svelte` | `search_all` | yes |
 | `ui/overlays/SetupChecklist.svelte` | `dictation_state`, `doctor`, `keys` | yes |
 | `ui/overlays/ToolsDialog.svelte` | `set_tools`, `tools` | yes |
-| `ui/owner/AgentBar.svelte` | `account`, `crashes`, `terminal_command`, `terminal_context`, `terminal_input`, `terminal_rebrief` | yes |
+| `ui/owner/AgentBar.svelte` | `account`, `context_action`, `crashes`, `terminal_command`, `terminal_context`, `terminal_rebrief` | yes |
 | `ui/owner/AgentPanel.svelte` | `agent_pins`, `agent_worktree`, `git_status`, `handoff`, `inbox`, `open_folder`, `open_link`, `remote_status`, `terminal_input`, `terminal_stop`, `terminal_traces` | yes |
 | `ui/owner/CodeEditor.svelte` | `editor_commit`, `editor_compare`, `editor_diff`, `editor_git`, `editor_history`, `editor_read`, `editor_replace`, `editor_save`, `editor_search`, `editor_tree` | yes |
 | `ui/owner/McpServers.svelte` | `mcp_add`, `mcp_remove`, `mcp_servers` | yes |
@@ -74,7 +74,7 @@ A name the file builds at run time is not listed.
 | `ui/settings/SkillsSection.svelte` | `open_skill_folder`, `remove_skill`, `skills` | yes |
 | `ui/settings/SlackSection.svelte` | `slack_set_tokens`, `slack_status`, `slack_test` | yes |
 | `ui/settings/TeamsSection.svelte` | `team_get`, `team_save`, `teams_state` | yes |
-| `ui/settings/TriggersSection.svelte` | `delete_webhook`, `jobs`, `network`, `run_webhook`, `save_webhook`, `webhooks` | yes |
+| `ui/settings/TriggersSection.svelte` | `agents`, `delete_webhook`, `jobs`, `network`, `run_webhook`, `save_webhook`, `webhooks` | yes |
 | `ui/settings/UpdatesSection.svelte` | (built at run time) | yes |
 | `ui/settings/UsageSection.svelte` | `usage_stats` | yes |
 | `ui/settings/call.ts` | (built at run time) | yes |

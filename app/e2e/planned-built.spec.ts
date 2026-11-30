@@ -357,16 +357,23 @@ test("dictation says what to install, then listens and shows the text (7.27)", a
   ).toBeDisabled();
 });
 
-test("Ctrl+Alt+Space starts and stops dictation from the window (7.27)", async ({
+test("Ctrl+Alt+Space starts and stops dictation once per press (7.27)", async ({
   page,
 }) => {
   await mockSidecar(page);
   await page.goto("/");
-  await page.keyboard.press("Control+Alt+Space");
+  // The shell's system-wide key sends dictation-toggle; the window does not listen to the key itself (one press, one toggle).
+  const press = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { __emitEvent: (name: string, payload: unknown) => void }
+      ).__emitEvent("dictation-toggle", {}),
+    );
+  await press();
   await expect(
     page.getByText("Listening. Press Ctrl+Alt+Space to finish."),
   ).toBeVisible();
-  await page.keyboard.press("Control+Alt+Space");
+  await press();
   await expect(
     page.getByText("typed with wtype: hello from the microphone"),
   ).toBeVisible();
