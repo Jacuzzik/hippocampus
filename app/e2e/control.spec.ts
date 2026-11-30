@@ -98,14 +98,18 @@ test("sharing is a Planned card and a helper cannot be started empty", async ({
     dialog.getByRole("button", { name: "Start helper" }),
   ).toBeDisabled();
   await dialog.getByRole("tab", { name: "Team and sharing" }).click();
-  const share = dialog.locator("article", {
-    hasText: "Share a note by password link",
-  });
-  await expect(share.getByText("Needs setup", { exact: true })).toBeVisible();
   await expect(
-    share.getByText(/Sign in under General > Account/),
+    dialog.getByText(
+      "Make a link from a note in the graph with its Share button.",
+    ),
   ).toBeVisible();
-  // No form that can only fail.
+  // Links are listed with a Revoke button; the password form lives on the note in the graph.
+  await expect(
+    dialog.getByRole("heading", { name: "Shared links" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Revoke" }).first(),
+  ).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Make link" })).toHaveCount(
     0,
   );
@@ -320,7 +324,9 @@ test("a saved webhook can be tested once and the result is shown", async ({
   await openControl(page);
   const dialog = page.getByRole("dialog", { name: "Settings" });
   await dialog.getByRole("tab", { name: "Work" }).click();
-  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Nightly links");
+  await dialog
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Nightly links");
   await dialog.getByRole("button", { name: "Add webhook" }).click();
   await dialog.getByRole("button", { name: "Test Nightly links" }).click();
   await expect(dialog.getByRole("status")).toContainText(

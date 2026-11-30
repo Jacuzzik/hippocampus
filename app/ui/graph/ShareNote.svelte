@@ -2,25 +2,37 @@
   import Button from "../controls/Button.svelte";
   import { invoke } from "@tauri-apps/api/core";
 
-  // A password link to one note (14.04). Made on the user's account; the password is checked on the
-  // server, so share it separately from the link.
+  // A link to one note on the account's storage (14.04). The password is optional; with one, the note is
+  // encrypted on this computer first, so send the password separately from the link.
   let { path, onclose }: { path: string; onclose: () => void } = $props();
 
+  type Expiry = "1h" | "1d" | "7d";
+  const LABEL: Record<Expiry, string> = {
+    "1h": "1 hour",
+    "1d": "1 day",
+    "7d": "7 days",
+  };
+  type Link = { url: string; expires_in: number; needs_password: boolean };
+
   let password = $state("");
-  let minutes = $state(60);
+  let expires = $state<Expiry>("1h");
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let link = $state<{ url: string; expires_at?: string } | null>(null);
+  let link = $state<(Link & { lasts: string }) | null>(null);
   let copied = $state(false);
+  const passwordTooShort = $derived(password.length > 0 && password.length < 8);
 
   async function make(): Promise<void> {
     busy = true;
     error = null;
     try {
-      link = await invoke("sidecar_call", {
+      const params: Record<string, unknown> = { path, expires };
+      if (password) params.password = password;
+      const made = await invoke<Link>("sidecar_call", {
         method: "share",
-        params: { path, password, minutes },
+        params,
       });
+      link = { ...made, lasts: LABEL[expires] };
     } catch (cause) {
       error = String(cause);
     } finally {
@@ -41,15 +53,21 @@
 
 <section class="share" aria-label="Share this note">
   {#if link}
-    <p>Link made. Send the password separately.</p>
+    <p>Link ready. It ends after {link.lasts}.</p>
     <input readonly aria-label="Share link" value={link.url} />
+    {#if link.needs_password}
+      <p class="muted">Send the password separately.</p>
+      <p class="muted">
+        Password links open in the Hippocampus app only for now.
+      </p>
+    {/if}
     <div class="row">
-      <Button onclick={copy}>{copied ? "Copied" : "Copy link"}</Button>
+      <Button onclick={copy}>{copied ? "Copied" : "Copy"}</Button>
       <button type="button" onclick={onclose}>Done</button>
     </div>
   {:else}
     <label
-      >Password (8 or more characters)
+      >Password (optional, 8 or more characters)
       <input
         type="password"
         autocomplete="new-password"
@@ -57,16 +75,26 @@
         bind:value={password}
       /></label
     >
+    {#if password}
+      <p class="muted">
+        Password links open in the Hippocampus app only for now.
+      </p>
+    {/if}
+    {#if passwordTooShort}
+      <p class="muted">
+        A password needs 8 or more characters. Clear it for none.
+      </p>
+    {/if}
     <label
-      >Lasts
-      <select aria-label="Link lasts" bind:value={minutes}>
-        <option value={60}>1 hour</option>
-        <option value={360}>6 hours</option>
-        <option value={1440}>24 hours</option>
+      >Ends after
+      <select aria-label="Link expires" bind:value={expires}>
+        <option value="1h">1 hour</option>
+        <option value="1d">1 day</option>
+        <option value="7d">7 days</option>
       </select></label
     >
     <div class="row">
-      <Button disabled={busy || password.length < 8} onclick={make}
+      <Button disabled={busy || passwordTooShort} onclick={make}
         >Make link</Button
       >
       <button type="button" onclick={onclose}>Cancel</button>

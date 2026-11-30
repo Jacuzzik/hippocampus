@@ -683,7 +683,10 @@ export async function mockSidecar(
           case "share":
             return {
               url: "https://site.test/share.html#new",
-              expires_at: "2026-11-18T01:00:00Z",
+              expires_in: { "1h": 3600, "1d": 86400, "7d": 604800 }[
+                String(args.params?.expires ?? "1h")
+              ],
+              needs_password: Boolean(args.params?.password),
             };
           case "user_consent":
             userAccount.consent = {
