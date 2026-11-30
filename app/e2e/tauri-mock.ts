@@ -1465,7 +1465,7 @@ export async function mockSidecar(
                     },
                   ],
               recording: false,
-              hotkey: "Ctrl+Shift+D",
+              hotkey: "Ctrl+Alt+Space",
               mode: extras.dictation.mode,
               configured_model: extras.dictation.configured_model,
             };

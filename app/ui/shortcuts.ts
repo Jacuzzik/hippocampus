@@ -1,6 +1,8 @@
 // Every keyboard shortcut in the app, in one list. Settings, Keyboard shows this table,
 // so a shortcut that is added here is documented at the same time.
 
+import { savedDictationHotkey } from "./dictationHotkey";
+
 export type Shortcut = { keys: string; does: string; where: string };
 
 export const SHORTCUTS: Shortcut[] = [
@@ -15,7 +17,7 @@ export const SHORTCUTS: Shortcut[] = [
     where: "Anywhere, even outside the app where the desktop allows",
   },
   {
-    keys: "Ctrl+Shift+D",
+    keys: savedDictationHotkey(),
     does: "Start and stop dictation: speak, and the text is typed where you are",
     where: "Anywhere, even outside the app where the desktop allows",
   },

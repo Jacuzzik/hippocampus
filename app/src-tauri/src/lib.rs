@@ -25,6 +25,48 @@ fn capture_global(state: tauri::State<'_, GlobalCapture>) -> bool {
     state.0
 }
 
+/// The dictation hotkey (7.27) that is registered for the whole system right now.
+const DEFAULT_DICTATION_HOTKEY: &str = "Ctrl+Alt+Space";
+
+#[derive(Default)]
+struct DictationKey(std::sync::Mutex<Option<tauri_plugin_global_shortcut::Shortcut>>);
+
+impl DictationKey {
+    fn is(&self, shortcut: &tauri_plugin_global_shortcut::Shortcut) -> bool {
+        self.0.lock().map(|current| current.as_ref() == Some(shortcut)).unwrap_or(false)
+    }
+}
+
+/// Registers the dictation hotkey and lets go of the old one. The old key stays if the new one is taken.
+fn bind_dictation(app: &tauri::AppHandle, accel: &str) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+    let next: Shortcut = accel
+        .parse()
+        .map_err(|error| format!("\"{accel}\" is not a key combination: {error}"))?;
+    let state = app.state::<DictationKey>();
+    let mut current = state
+        .0
+        .lock()
+        .map_err(|_| "The dictation hotkey is unavailable".to_string())?;
+    if current.as_ref() == Some(&next) {
+        return Ok(());
+    }
+    app.global_shortcut()
+        .register(next.clone())
+        .map_err(|error| format!("{accel} is taken by another program or the desktop: {error}"))?;
+    if let Some(old) = current.take() {
+        let _ = app.global_shortcut().unregister(old);
+    }
+    *current = Some(next);
+    Ok(())
+}
+
+/// Settings > Dictation: moves the system-wide dictation hotkey, for example "Ctrl+Alt+Space".
+#[tauri::command]
+fn set_dictation_hotkey(app: tauri::AppHandle, accel: String) -> Result<(), String> {
+    bind_dictation(&app, accel.trim())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let ran = tauri::Builder::default()
@@ -37,12 +79,12 @@ pub fn run() {
             {
                 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut, ShortcutState};
                 let key = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space);
-                // Dictation (7.27): Ctrl+Shift+D starts and stops listening, and does not raise the window, so the
-                // text is typed into the app that has the focus.
-                let dictate = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD);
+                // Dictation (7.27): Ctrl+Alt+Space by default, changed in Settings > Dictation. It starts and stops
+                // listening and does not raise the window, so the text is typed into the app that has the focus.
+                app.manage(DictationKey::default());
                 let plugin = tauri_plugin_global_shortcut::Builder::new()
                     .with_handler(move |app, shortcut, event| {
-                        if shortcut == &dictate && event.state() == ShortcutState::Pressed {
+                        if event.state() == ShortcutState::Pressed && app.state::<DictationKey>().is(shortcut) {
                             let _ = app.emit("dictation-toggle", ());
                         }
                         if shortcut == &key && event.state() == ShortcutState::Pressed {
@@ -58,7 +100,9 @@ pub fn run() {
                 if app.handle().plugin(plugin).is_ok() {
                     use tauri_plugin_global_shortcut::GlobalShortcutExt;
                     let taken = app.global_shortcut().register(key).is_ok();
-                    let _ = app.global_shortcut().register(dictate);
+                    if let Err(error) = bind_dictation(app.handle(), DEFAULT_DICTATION_HOTKEY) {
+                        eprintln!("Hippocampus: {error}");
+                    }
                     app.manage(GlobalCapture(taken));
                 } else {
                     app.manage(GlobalCapture(false));
@@ -84,6 +128,7 @@ pub fn run() {
             sidecar::sidecar_call,
             desktop_alert,
             capture_global,
+            set_dictation_hotkey,
             sidecar::open_vault_window
         ])
         .run(tauri::generate_context!());

@@ -357,16 +357,16 @@ test("dictation says what to install, then listens and shows the text (7.27)", a
   ).toBeDisabled();
 });
 
-test("Ctrl+Shift+D starts and stops dictation from the window (7.27)", async ({
+test("Ctrl+Alt+Space starts and stops dictation from the window (7.27)", async ({
   page,
 }) => {
   await mockSidecar(page);
   await page.goto("/");
-  await page.keyboard.press("Control+Shift+D");
+  await page.keyboard.press("Control+Alt+Space");
   await expect(
-    page.getByText("Listening. Press Ctrl+Shift+D to finish."),
+    page.getByText("Listening. Press Ctrl+Alt+Space to finish."),
   ).toBeVisible();
-  await page.keyboard.press("Control+Shift+D");
+  await page.keyboard.press("Control+Alt+Space");
   await expect(
     page.getByText("typed with wtype: hello from the microphone"),
   ).toBeVisible();

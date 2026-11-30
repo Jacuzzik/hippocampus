@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mockSidecar } from "./tauri-mock";
 
-// The assistant's Voice button uses the same dictation as Ctrl+Shift+D. With no speech-to-text
+// The assistant's Voice button uses the same dictation as the dictation hotkey (Ctrl+Alt+Space). With no speech-to-text
 // program installed (the mock's default), it says what is missing instead of recording.
 test("the assistant's Voice button says what is missing when dictation is not set up", async ({
   page,

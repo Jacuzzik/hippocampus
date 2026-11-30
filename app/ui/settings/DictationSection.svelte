@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Button from "../controls/Button.svelte";
+  import { invoke } from "@tauri-apps/api/core";
   import { call } from "./call";
+  import {
+    DEFAULT_DICTATION_HOTKEY,
+    saveDictationHotkey,
+    savedDictationHotkey,
+  } from "../dictationHotkey";
 
   // 7.27: dictation with a program on this computer. Nothing is sent anywhere and nothing is downloaded.
   type State = {
@@ -23,6 +29,18 @@
   let error = $state("");
   let done = $state("");
   let busy = $state(false);
+  // 7.27: the hotkey is kept on this computer and moved in the shell (set_dictation_hotkey) when saved.
+  let hotkey = $state(savedDictationHotkey());
+
+  async function saveHotkey(): Promise<void> {
+    const accel = hotkey.trim() || DEFAULT_DICTATION_HOTKEY;
+    await act(async () => {
+      await invoke("set_dictation_hotkey", { accel });
+      saveDictationHotkey(accel);
+      hotkey = accel;
+      done = `Dictation hotkey is now ${accel}.`;
+    });
+  }
 
   async function act(fn: () => Promise<void>): Promise<void> {
     busy = true;
@@ -48,11 +66,28 @@
 <section class="control-section" aria-labelledby="dictation-title">
   <h3 id="dictation-title">Dictation</h3>
   <p class="hint">
-    Press Ctrl+Shift+D, speak, and press it again: your words are typed where
-    your cursor is. It uses a speech-to-text program on this computer, so
+    Press {savedDictationHotkey()}, speak, and press it again: your words are
+    typed where your cursor is. It uses a speech-to-text program on this computer, so
     nothing is sent anywhere and no model is downloaded. The recording is
     deleted as soon as it is turned into text.
   </p>
+  <form
+    class="row"
+    onsubmit={(e) => {
+      e.preventDefault();
+      void saveHotkey();
+    }}
+  >
+    <label>
+      Hotkey
+      <input
+        aria-label="Dictation hotkey"
+        placeholder={DEFAULT_DICTATION_HOTKEY}
+        bind:value={hotkey}
+      />
+    </label>
+    <Button type="submit" disabled={busy}>Save hotkey</Button>
+  </form>
   {#if view}
     <p>
       {view.ready

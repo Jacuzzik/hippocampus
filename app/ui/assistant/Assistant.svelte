@@ -100,7 +100,7 @@
     void assistant.answer(callId, text);
   }
 
-  // Voice input: the same dictation as Ctrl+Shift+D (core/dictation.py). The sidecar delivers the words
+  // Voice input: the same dictation as the dictation hotkey (Ctrl+Alt+Space) (core/dictation.py). The sidecar delivers the words
   // the way Settings > Dictation says (typed at the cursor, or copied), so the message box gets focus first.
   let listening = $state(false);
   let voiceBusy = $state(false);
