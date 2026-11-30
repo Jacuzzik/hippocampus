@@ -14,13 +14,10 @@
     offline?: boolean;
     email?: string;
     name?: string;
-    plan?: string;
     problem?: string;
   };
 
   let status = $state<Status | null>(null);
-  // The plan the account service's record gives (user_plan). Free until a supporter record is checked.
-  let plan = $state<string | null>(null);
   let error = $state<string | null>(null);
   let busy = $state(false);
   let confirmDelete = $state(false);
@@ -42,23 +39,6 @@
       error = String(cause);
     }
   }
-
-  // Read the plan again whenever the account is signed in or out.
-  async function loadPlan(): Promise<void> {
-    try {
-      plan = (await invoke<{ plan: string }>("sidecar_call", { method: "user_plan" })).plan;
-    } catch (cause) {
-      error = String(cause);
-    }
-  }
-  $effect(() => {
-    void status?.signed_in;
-    if (status?.configured) void loadPlan();
-  });
-
-  const planName = $derived(
-    (plan ?? status?.plan) === "supporter" ? "Supporter" : "Free",
-  );
 
   // While the browser sign-in is open, look every two seconds for it to finish.
   $effect(() => {
@@ -168,15 +148,9 @@
         {#if status.name}<span class="muted">{status.email}</span>{/if}
       </p>
       <p class="muted">
-        Plan: {planName}{status.offline
+        Free plan{status.offline
           ? " · offline, showing the last known details"
           : ""}
-      </p>
-      <p class="muted">
-        <button type="button" disabled aria-describedby="supporter-reason"
-          >Supporter</button
-        >
-        <span id="supporter-reason">Supporter needs the account service.</span>
       </p>
       {#if !status.consent.asked}
         <div class="consent" role="group" aria-labelledby="consent-title">

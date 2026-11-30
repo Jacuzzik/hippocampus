@@ -33,12 +33,9 @@ test("sign in with Google, choose consent, sign out", async ({ page }) => {
   await expect(dialog.getByText("Ada", { exact: true })).toBeVisible({
     timeout: 5000,
   });
-  await expect(dialog.getByText("Plan: Free")).toBeVisible();
-  // Supporter cannot be picked yet: the account service has not checked a supporter record.
-  await expect(dialog.getByRole("button", { name: "Supporter" })).toBeDisabled();
-  await expect(
-    dialog.getByText("Supporter needs the account service."),
-  ).toBeVisible();
+  await expect(dialog.getByText("Free plan", { exact: true })).toBeVisible();
+  // Supporter is hidden for now: there is no way to pay yet.
+  await expect(dialog.getByText("Supporter")).toHaveCount(0);
 
   // Consent asks once, with both choices off.
   const consent = dialog.getByRole("group", {
