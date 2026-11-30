@@ -202,20 +202,23 @@
       autonomy: (now?.autonomy ?? NO_DATA).replace(/^Autonomy: /, ""),
     };
   }
-  // Types one line into an agent's terminal and presses Enter. The text and the Enter key go in
-  // separate writes, because a CLI reads both in one write as a paste and does not submit it.
-  function sendLine(agent: string, text: string): void {
-    invoke("sidecar_call", {
-      method: "terminal_input",
-      params: { agent, data: text },
+  // Compact or clear through the CLI's own command (context_action). The CLIs with a command are these three.
+  const CONTEXT_CLIS = new Set(["claude", "codex", "gemini"]);
+  const cliOf = (command: string): string =>
+    (command.trim().split(/\s+/)[0] ?? "").split("/").pop() ?? "";
+  // No line back means the CLI has no such command, or the agent is not running: hand off and restart
+  // through the agent's panel (it writes the handoff note, then clears).
+  function contextAction(id: string, action: "compact" | "clear"): void {
+    invoke<{ line: string | null }>("sidecar_call", {
+      method: "context_action",
+      params: { agent: id, action },
     })
-      .then(() => new Promise((done) => setTimeout(done, 150)))
-      .then(() =>
-        invoke("sidecar_call", {
-          method: "terminal_input",
-          params: { agent, data: "\r" },
-        }),
-      )
+      .then((done) => {
+        if (done.line === null)
+          window.dispatchEvent(
+            new CustomEvent("agent-clear", { detail: { id } }),
+          );
+      })
       .catch((cause) => report("Could not send to the terminal", cause));
   }
   // The one word under a card: Working, Idle, or Crashed when its program ended with an error.
@@ -415,12 +418,12 @@
         }}>Resend briefing</button
       >
     {/if}
-    {#if (live[open.id]?.command ?? "").startsWith("claude")}
+    {#if CONTEXT_CLIS.has(cliOf(live[open.id]?.command ?? ""))}
       <button
         type="button"
         role="menuitem"
         onclick={() => {
-          sendLine(open.id, "/compact");
+          contextAction(open.id, "compact");
           menu = null;
         }}>Compact context</button
       >
@@ -429,14 +432,14 @@
         role="menuitem"
         class="danger"
         onclick={() => {
-          // An added agent's panel takes this: it asks for a handoff first, then clears (8.15).
+          // An added agent's panel takes this first: it asks for a handoff, then clears (8.15).
           const handled = !window.dispatchEvent(
             new CustomEvent("agent-clear", {
               detail: { id: open.id },
               cancelable: true,
             }),
           );
-          if (!handled) sendLine(open.id, "/clear");
+          if (!handled) contextAction(open.id, "clear");
           menu = null;
         }}>Clear context</button
       >
