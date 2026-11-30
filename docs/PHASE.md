@@ -219,40 +219,40 @@ Taken from the plan's order of work. Each step ends with its checks passing (pyt
 
 - **7.01** Office floor | A 2D office where each | NOT NEEDED | None. The idea of  
   _Status: DROPPED by plan: NOT NEEDED_
-- **7.02** Real | Each agent is a real CLI | PARTIAL | Add a custom-command
-- **7.03** Agent cards | Rows with status, engine, | PARTIAL | Fill ctx for every
-- **7.04** Orchestrator | One lead agent you brief; | PARTIAL | Define the lead role,
-- **7.05** Hire flow | Pick a CLI, model and | PARTIAL | Add role templates
-- **7.06** Per-agent | Optional isolation so | NOT FOUND | Create a worktree per
-- **7.07** Multiple | Open another vault with | PARTIAL | Window-per-vault using
-- **7.08** Markdown | Each agent keeps markdown | PARTIAL | Add rules / notes
-- **7.09** Semantic | Search shared memory by | NOT SET UP | Local embeddings
-- **7.10** Hive | Agents write to an outbox; | PARTIAL | See section 9.
-- **7.11** Single- | Only the harness commits | NOT FOUND | Introduce a commit
-- **7.12** Knowledge | Your documents and | PARTIAL | Index docs and PDFs;
-- **7.13** Kanban board | Tasks with dependencies, | PARTIAL | Board with columns,
-- **7.14** Per-agent | A log of what each agent | PARTIAL | Live log with date
-- **7.15** Automations | Scheduled missions with a | PARTIAL | Create, edit, run-now
-- **7.16** Command | Live fleet monitoring, | PARTIAL | Fleet table plus CI
-- **7.17** Skills | Shows what agents can | PARTIAL | Add catalogue search
-- **7.18** Built-in IDE | A code editor with file | NOT FOUND | Embed a code editor
-- **7.19** Human gates | Spend, scope and | PARTIAL | Gate list with approve
-- **7.20** Autonomy | Controls how far each | PARTIAL | Map autonomy to real
-- **7.21** Circuit | Escalates from steering to | NOT FOUND | Watch tokens, repeats
-- **7.22** Budgets and | Per-agent token budgets, | PARTIAL | Per-agent view and
-- **7.23** Temps | Short-lived agents for one | PARTIAL | Spawn from a card;
-- **7.24** Clearing and | Compacts when context | VERIFY | Check and finish; show
-- **7.25** Slack | One bot answers in chosen | PARTIAL | Connection settings
-- **7.26** Webhooks | Inbound webhooks (GitHub, | PARTIAL | Create / test / delete
-- **7.27** Local | A hotkey dictates into any | NOT SET UP | Bundle a small local
-- **7.28** Own keys and | Per-provider API keys plus | PARTIAL | Endpoint list with a
-- **7.29** Setup | First-run setup, a page | PARTIAL | Wizard with check
-- **7.30** Languages | English, Simplified | VERIFY | Message catalogue,
-- **7.31** Telemetry | Anonymous usage events | NOT FOUND | Optional; off by
-- **7.32** Remote | Agents can be driven from | PARTIAL | Status indicator and a
-- **7.33** Crash | A folder of crash reports | VERIFY | Write a record on
-- **7.34** Live fleet | One JSON file with tokens, | NOT FOUND | Sidecar publishes it;
-- **7.35** File-based | Spawn, clear and | NOT FOUND | Optional; only if
+- **7.02** Real | Each agent is a real CLI | DONE | none; custom command runs in the sandbox
+- **7.03** Agent cards | Rows with status, engine, | DONE | none; other engines show a marked estimate
+- **7.04** Orchestrator | One lead agent you brief; | DONE | none; Reports to sets the lead
+- **7.05** Hire flow | Pick a CLI, model and | DONE | none; 18 job templates, colour, worktree option
+- **7.06** Per-agent | Optional isolation so | DONE | none; opt-in, removed on archive, branch kept
+- **7.07** Multiple | Open another vault with | BLOCKED | needs a design (window per vault); Planned card
+- **7.08** Markdown | Each agent keeps markdown | DONE | none
+- **7.09** Semantic | Search shared memory by | DONE | none; needs an Ollama embedding model, else text search
+- **7.10** Hive | Agents write to an outbox; | DONE | none
+- **7.11** Single- | Only the harness commits | BLOCKED | needs a design (single writer of commits); Planned card
+- **7.12** Knowledge | Your documents and | PARTIAL | no index; search and read for txt, csv, pdf only
+- **7.13** Kanban board | Tasks with dependencies, | PARTIAL | drag and drop; board is read only
+- **7.14** Per-agent | A log of what each agent | DONE | none
+- **7.15** Automations | Scheduled missions with a | PARTIAL | only known job kinds can be added
+- **7.16** Command | Live fleet monitoring, | DONE | none
+- **7.17** Skills | Shows what agents can | PARTIAL | catalogue search
+- **7.18** Built-in IDE | A code editor with file | DONE | none; edits agent folders and vault files
+- **7.19** Human gates | Spend, scope and | PARTIAL | spend and scope gates
+- **7.20** Autonomy | Controls how far each | DONE | none
+- **7.21** Circuit | Escalates from steering to | DONE | none
+- **7.22** Budgets and | Per-agent token budgets, | PARTIAL | cost caps per agent (needs a price per agent)
+- **7.23** Temps | Short-lived agents for one | DONE | none
+- **7.24** Clearing and | Compacts when context | PARTIAL | Compact and Clear only for Claude Code
+- **7.25** Slack | One bot answers in chosen | PARTIAL | test against a real Slack app (owner tokens)
+- **7.26** Webhooks | Inbound webhooks (GitHub, | PARTIAL | tie webhooks to an agent
+- **7.27** Local | A hotkey dictates into any | PARTIAL | global hotkey (Planned card); assistant voice button built
+- **7.28** Own keys and | Per-provider API keys plus | DONE | none; addresses on this computer only
+- **7.29** Setup | First-run setup, a page | PARTIAL | step-by-step wizard
+- **7.30** Languages | English, Simplified | BLOCKED | owner decision; Planned card
+- **7.31** Telemetry | Anonymous usage events | DONE | none; off by default, nothing sent
+- **7.32** Remote | Agents can be driven from | BLOCKED | needs a remote host (owner)
+- **7.33** Crash | A folder of crash reports | DONE | none
+- **7.34** Live fleet | One JSON file with tokens, | DONE | none; fleet.json has boss and online
+- **7.35** File-based | Spawn, clear and | BLOCKED | optional; Planned card
 - **N.01** Recall bar | One search box (Ctrl+K) | NEW | Build the index in the
 - **N.02** Graph lenses | Switch the same graph | NEW | Lens = a filter plus a
 - **N.03** Live message | When an agent sends or | NEW | Respect reduced
