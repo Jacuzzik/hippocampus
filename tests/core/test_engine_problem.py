@@ -17,7 +17,7 @@ def test_key_provider_without_saved_key_is_refused(monkeypatch: pytest.MonkeyPat
 
     monkeypatch.setattr(terminal.shutil, "which", lambda name: "/bin/opencode")
     monkeypatch.setattr(ai.keys, "get_key", lambda provider: None)
-    assert "No openai key is saved" in terminal.engine_problem("openai")
+    assert "Add an OpenAI key in Settings" in terminal.engine_problem("openai")
 
 
 def test_key_provider_with_key_and_opencode_is_allowed(monkeypatch: pytest.MonkeyPatch) -> None:

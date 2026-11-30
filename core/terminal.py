@@ -641,14 +641,14 @@ def _ollama_running() -> bool:
 
 def engine_problem(provider: str) -> str | None:
     """Why the provider cannot run on this computer, or None when it can. Checked before the Monitor switches engine."""
-    from ai.keys import get_key
+    from ai.keys import get_key, missing_key_text
 
     if provider in OPENCODE_FOR:
         if shutil.which("opencode") is None:
             return "OpenCode is not installed. Install OpenCode, then apply again."
         env_name = OPENCODE_FOR[provider][1]
         if env_name and not get_key(provider):
-            return f"No {provider} key is saved. Add it under Keys, then apply again."
+            return f"{missing_key_text(provider)}, then apply again."
         return None
     name = CLI_FOR.get(provider)
     if name is None:

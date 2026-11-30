@@ -3,7 +3,7 @@
 import logging
 from typing import Any
 
-from ai.keys import get_key
+from ai.keys import get_key, missing_key_text
 from ai.providers.base import Provider, ProviderError, Reply, ToolSpec
 from ai.providers.claude import ClaudeProvider
 from ai.providers.claude_cli import ClaudeCliProvider, cli_ready
@@ -20,14 +20,18 @@ NO_PRIMARY = (
 
 
 class Router:
-    def __init__(self, primary: Provider | None, fallback: Provider) -> None:
+    def __init__(
+        self, primary: Provider | None, fallback: Provider, notice: str | None = None
+    ) -> None:
         self.primary = primary
         self.fallback = fallback
+        # Why there is no primary, when a key is missing: named in the error if Ollama cannot answer either.
+        self.notice = notice
 
     async def chat(self, messages: list[dict[str, Any]], tools: list[ToolSpec]) -> Reply:
         failure = ""
         if self.primary is None:
-            failure = NO_PRIMARY
+            failure = f"{self.notice}; " if self.notice else NO_PRIMARY
         else:
             try:
                 return await self.primary.chat(messages, tools)
@@ -60,10 +64,21 @@ def model_name(settings: Settings, api_key: str | None) -> str:
     return settings.provider_model or (preset.models[0] if preset.models else "")
 
 
+def key_notice(settings: Settings, api_key: str | None) -> str | None:
+    """'Add a <provider> key in Settings' when the chosen provider has no saved key and no login; None when it can answer."""
+    if settings.provider == "claude":
+        return None if (api_key or cli_ready()) else missing_key_text("claude")
+    preset = PRESETS.get(settings.provider)
+    if preset is None or not preset.needs_key or get_key(settings.provider):
+        return None
+    return missing_key_text(settings.provider)
+
+
 def build_router(settings: Settings, api_key: str | None, agent: str = "hippoherman") -> Router:
     return Router(
         _primary(settings, api_key, agent),
         OllamaProvider(settings.ollama_model, settings.ollama_host),
+        notice=key_notice(settings, api_key),
     )
 
 
@@ -71,12 +86,14 @@ def _primary(
     settings: Settings, api_key: str | None, agent: str = "hippoherman"
 ) -> Provider | None:
     if settings.provider == "claude":
-        # The Claude Code CLI with the user's own login comes first; an API key is the fallback.
+        # A saved API key is called directly; the Claude Code login is used only when no key is saved.
+        if api_key:
+            return ClaudeProvider(api_key, settings.claude_model)
         if cli_ready():
             return ClaudeCliProvider(
                 settings.claude_model, agent, vault=str(settings.vault) if settings.vault else None
             )
-        return ClaudeProvider(api_key, settings.claude_model) if api_key else None
+        return None
     preset = PRESETS[settings.provider]
     key = get_key(settings.provider)
     if preset.needs_key and not key:

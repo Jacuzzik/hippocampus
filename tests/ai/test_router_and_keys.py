@@ -67,6 +67,37 @@ def test_build_router_picks_claude_only_with_a_key(monkeypatch: pytest.MonkeyPat
     assert build_router(settings, "k").primary is not None
 
 
+def test_a_saved_claude_key_is_called_directly_before_the_cli(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ai.router.cli_ready", lambda: True)
+    primary = build_router(Settings(), "k").primary
+    assert primary is not None and primary.name == "claude"
+    assert type(primary).__name__ == "ClaudeProvider"
+    assert type(build_router(Settings(), None).primary).__name__ == "ClaudeCliProvider"
+
+
+@pytest.mark.parametrize(
+    ("provider", "text"),
+    [
+        ("openai", "Add an OpenAI key in Settings"),
+        ("gemini", "Add a Google Gemini key in Settings"),
+        ("openrouter", "Add an OpenRouter key in Settings"),
+        ("claude", "Add an Anthropic key in Settings"),
+    ],
+)
+def test_a_provider_with_no_saved_key_says_so_and_never_crashes(
+    monkeypatch: pytest.MonkeyPatch, provider: str, text: str
+) -> None:
+    monkeypatch.setattr("ai.router.cli_ready", lambda: False)
+    monkeypatch.setattr("ai.router.get_key", lambda name: None)
+    router = build_router(Settings(provider=provider), None)
+    assert router.primary is None
+    with pytest.raises(ProviderError, match=f"{text}; ollama failed"):
+        asyncio.run(Router(None, Fake("ollama", error="not running"), router.notice).chat([], []))
+    assert ask(Router(None, Fake("ollama"), router.notice)) == "from ollama"
+
+
 def test_model_name_is_the_one_replies_come_from(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ai.router.cli_ready", lambda: False)  # the CLI would count as a key
     settings = Settings()

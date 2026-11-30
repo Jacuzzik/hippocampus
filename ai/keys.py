@@ -41,6 +41,18 @@ def clear_key(provider: str) -> None:
         pass
 
 
+def missing_key_text(provider: str) -> str:
+    """'Add a <provider> key in Settings', named by the provider's own label (Anthropic for Claude)."""
+    from ai.providers.openai_compat import PRESETS  # local: keeps this module free of provider code
+
+    if provider == "claude":
+        label = "Anthropic"
+    else:
+        label = PRESETS[provider].label if provider in PRESETS else provider
+    article = "an" if label[:1].lower() in "aeiou" else "a"
+    return f"Add {article} {label} key in Settings"
+
+
 def get_api_key() -> str | None:
     return get_key("claude")
 
