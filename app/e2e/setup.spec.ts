@@ -8,6 +8,9 @@ test("the first start opens the setup checklist once, with a mark and next step 
   await mockSidecar(page, { firstRun: true });
   await page.goto("/");
   const dialog = page.getByRole("dialog", { name: "Setup and account" });
+  // The steps come first; the full checklist is one button away.
+  await expect(dialog.getByRole("list", { name: "Setup steps" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Show all checks" }).click();
   const list = dialog.getByRole("list", { name: "Setup checks" });
   await expect(list.getByRole("listitem")).toHaveCount(3);
   await expect(dialog.getByText("1 of 3 ready.")).toBeVisible();

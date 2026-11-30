@@ -26,7 +26,7 @@ A name the file builds at run time is not listed.
 | `ui/overlays/HealthBar.svelte` | `system` | no |
 | `ui/overlays/QuickCapture.svelte` | `capture` | yes |
 | `ui/overlays/SearchEverything.svelte` | `search_all` | yes |
-| `ui/overlays/SetupChecklist.svelte` | `doctor` | yes |
+| `ui/overlays/SetupChecklist.svelte` | `dictation_state`, `doctor`, `keys` | yes |
 | `ui/overlays/ToolsDialog.svelte` | `set_tools`, `tools` | yes |
 | `ui/owner/AgentBar.svelte` | `account`, `crashes`, `terminal_command`, `terminal_context`, `terminal_input`, `terminal_rebrief` | yes |
 | `ui/owner/AgentPanel.svelte` | `agent_pins`, `agent_worktree`, `git_status`, `handoff`, `inbox`, `open_folder`, `open_link`, `remote_status`, `terminal_input`, `terminal_stop`, `terminal_traces` | yes |

@@ -70,7 +70,8 @@ test("text selected while editing becomes a card under Your cards", async ({
   await box.getByRole("button", { name: "Make card" }).click();
   await expect(box.getByRole("status")).toContainText("Card made: # Alpha");
   await page.getByRole("tab", { name: "tasks" }).click();
-  await expect(page.getByRole("list", { name: "Your cards" })).toContainText(
+  // New cards start in the todo column.
+  await expect(page.getByRole("region", { name: "todo cards" })).toContainText(
     "# Alpha",
   );
 });
