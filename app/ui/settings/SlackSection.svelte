@@ -2,28 +2,24 @@
   import { onMount } from "svelte";
   import Button from "../controls/Button.svelte";
   import Toggle from "../controls/Toggle.svelte";
-  import { addedAgents } from "../owner/addedAgents.svelte.ts";
   import { call } from "./call";
 
-  // 7.25: one Slack bot. The token is kept in the system keychain. The app asks Slack for new messages in the chosen
-  // conversations and posts the agent's answer in the thread; nothing listens on a port.
-  type State = {
-    connected: boolean;
-    workspace: string;
-    bot: string;
+  // Slack over Socket Mode (cf77606). Two tokens sit in the system keychain. The app opens one outbound
+  // connection to Slack, so nothing listens on a port. A saved token is never sent back to the window.
+  type Status = {
+    app_token: boolean;
+    bot_token: boolean;
     on: boolean;
-    agent: string;
-    chosen: string[];
+    connected: boolean;
+    team: string;
+    bot: string;
     error: string;
     forwarded: number;
     answered: number;
   };
-  type Row = { id: string; name: string; kind: string };
-  let view = $state<State | null>(null);
-  let rows = $state<Row[]>([]);
-  let chosen = $state<string[]>([]);
-  let agent = $state("hippoherman");
-  let token = $state("");
+  let status = $state<Status | null>(null);
+  let appToken = $state("");
+  let botToken = $state("");
   let error = $state("");
   let busy = $state(false);
 
@@ -38,133 +34,154 @@
       busy = false;
     }
   }
-  function setView(next: State): void {
-    view = next;
-    chosen = [...next.chosen];
-    agent = next.agent;
+  async function refresh(): Promise<void> {
+    status = await call<Status>("slack_status");
   }
-  async function listRows(): Promise<void> {
-    rows = (await call<{ rows: Row[] }>("slack_conversations")).rows;
+  // Only the fields the user typed are sent: an absent field is left alone, an empty one clears that token.
+  async function saveTokens(params: Record<string, string>): Promise<void> {
+    await call<Status>("slack_set_tokens", params);
+    appToken = "";
+    botToken = "";
+    await refresh();
   }
-  onMount(
-    () =>
-      void act(async () => {
-        setView(await call<State>("slack_state"));
-        if (view?.connected) await listRows().catch(() => {});
-      }),
-  );
-  const agents = $derived([
-    { id: "hippoherman", name: "Main agent" },
-    ...addedAgents.list.map((a) => ({ id: a.id, name: a.name })),
-  ]);
-  const save = (on: boolean) =>
-    act(async () =>
-      setView(await call<State>("slack_set", { channels: chosen, agent, on })),
-    );
+  function typedTokens(): Record<string, string> {
+    const params: Record<string, string> = {};
+    if (appToken.trim()) params.app_token = appToken.trim();
+    if (botToken.trim()) params.bot_token = botToken.trim();
+    return params;
+  }
+  onMount(() => void act(refresh));
 </script>
 
 <section class="control-section" aria-labelledby="slack-title">
   <h3 id="slack-title">Slack bot</h3>
   <p class="hint">
-    Make a Slack app with a bot user (scopes: channels:history, groups:history,
-    im:history, chat:write, and channels:read, groups:read, im:read to list
-    conversations), install it, and paste its bot token (xoxb-…). The token is
-    kept in the system keychain. The bot answers only in the conversations you
-    choose, forwards each message to one agent, and posts that agent's reply in
-    the thread. It needs the network set to Converse or Open.
+    The bot answers in Slack direct messages and where it is mentioned, and
+    posts the agent's reply in the thread. Setup takes about five minutes:
   </p>
-  {#if view && !view.connected}
+  <ol class="steps">
+    <li>
+      Go to api.slack.com/apps and create an app from scratch in your workspace.
+    </li>
+    <li>
+      Under Socket Mode, turn it on and make an app-level token (xapp-) with the
+      connections:write scope.
+    </li>
+    <li>
+      Under OAuth &amp; Permissions, add these bot scopes: chat:write,
+      app_mentions:read, im:history, im:read.
+    </li>
+    <li>
+      Under Event Subscriptions, turn events on and subscribe to the bot events
+      app_mention and message.im.
+    </li>
+    <li>
+      Install the app to your workspace, then copy the bot token (xoxb-) from
+      OAuth &amp; Permissions.
+    </li>
+    <li>
+      Paste both tokens below, press Test, then turn the bridge on. The tokens
+      are kept in the system keychain.
+    </li>
+  </ol>
+  {#if status}
     <form
-      class="row"
+      class="tokens"
       onsubmit={(e) => {
         e.preventDefault();
-        void act(async () => {
-          setView(await call<State>("slack_connect", { token }));
-          token = "";
-          await listRows();
-        });
+        void act(() => saveTokens(typedTokens()));
       }}
     >
-      <input
-        aria-label="Slack bot token"
-        type="password"
-        placeholder="xoxb-…"
-        bind:value={token}
-      />
-      <Button type="submit" variant="primary" disabled={busy || !token.trim()}
-        >Connect</Button
-      >
+      <label>
+        App token (xapp-)
+        <input
+          type="password"
+          autocomplete="off"
+          placeholder={status.app_token ? "Saved. Type to replace." : "xapp-…"}
+          bind:value={appToken}
+        />
+      </label>
+      <label>
+        Bot token (xoxb-)
+        <input
+          type="password"
+          autocomplete="off"
+          placeholder={status.bot_token ? "Saved. Type to replace." : "xoxb-…"}
+          bind:value={botToken}
+        />
+      </label>
+      <div class="row">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || (!appToken.trim() && !botToken.trim())}
+          >Save tokens</Button
+        >
+        <Button
+          variant="ghost"
+          disabled={busy || (!status.app_token && !status.bot_token)}
+          onclick={() =>
+            void act(() => saveTokens({ app_token: "", bot_token: "" }))}
+          >Clear tokens</Button
+        >
+      </div>
     </form>
-  {:else if view}
-    <p>
-      Connected to {view.workspace} as {view.bot}. Forwarded {view.forwarded},
-      answered {view.answered}.
+    <p class="muted">
+      {status.app_token ? "App token saved." : "No app token saved."}
+      {status.bot_token ? "Bot token saved." : "No bot token saved."}
+      {#if status.team}Workspace {status.team}, bot {status.bot}.{/if}
     </p>
-    <fieldset>
-      <legend>Conversations the bot answers in</legend>
-      {#each rows as row (row.id)}
-        <label class="check">
-          <input type="checkbox" value={row.id} bind:group={chosen} />
-          {row.name}
-        </label>
-      {:else}
-        <p class="muted">
-          The bot is in no channel yet. Invite it with /invite, or send it a
-          direct message, then reload the list.
-        </p>
-      {/each}
-    </fieldset>
-    <label>
-      Agent that answers
-      <select bind:value={agent}>
-        {#each agents as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
-      </select>
-    </label>
     <div class="row">
       <Toggle
         ariaLabel="Slack bridge"
-        checked={view.on}
-        label={view.on ? "On" : "Off"}
-        onchange={(on) => void save(on)}
+        checked={status.on}
+        label={status.on ? "On" : "Off"}
+        onchange={(on) =>
+          void act(async () => {
+            status = await call<Status>(on ? "slack_enable" : "slack_disable");
+          })}
       />
-      <Button disabled={busy} onclick={() => void act(listRows)}
-        >Reload the list</Button
-      >
-      <Button disabled={busy} onclick={() => void save(view?.on ?? false)}
-        >Save choices</Button
-      >
       <Button
-        variant="ghost"
-        disabled={busy}
+        disabled={busy || !status.app_token || !status.bot_token}
         onclick={() =>
-          void act(async () => setView(await call<State>("slack_disconnect")))}
-        >Disconnect</Button
+          void act(async () => {
+            status = await call<Status>("slack_test");
+          })}>Test tokens</Button
       >
     </div>
-    {#if view.error}<p class="error" role="alert">{view.error}</p>{/if}
+    {#if status.on}
+      <p>
+        {status.connected ? "Connected" : "Connecting"}. Forwarded {status.forwarded},
+        answered {status.answered}.
+      </p>
+    {/if}
+    {#if status.error}<p class="error" role="alert">{status.error}</p>{/if}
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>
 
 <style>
+  .steps {
+    margin: 0 0 var(--space-2);
+    padding-inline-start: var(--space-4);
+    display: grid;
+    gap: var(--space-1);
+  }
+  .tokens {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .tokens label {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .tokens input {
+    min-width: 0;
+  }
   .row {
     display: flex;
     gap: var(--space-2);
     align-items: center;
     flex-wrap: wrap;
-  }
-  input[type="password"] {
-    min-width: 0;
-    flex: 1 1 200px;
-  }
-  fieldset {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    margin: 0 0 var(--space-2);
-  }
-  .check {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
   }
 </style>

@@ -224,7 +224,9 @@ test("the code editor opens a file, saves it, and shows git changes, history and
   await expect(
     editor.getByRole("list", { name: "Search results" }),
   ).toContainText("notes.md:2");
-  await editor.getByRole("textbox", { name: "Replace with" }).fill("hello there");
+  await editor
+    .getByRole("textbox", { name: "Replace with" })
+    .fill("hello there");
   await editor.getByRole("button", { name: "Replace in files" }).click();
   await expect(editor.getByText("Updated 1 file.")).toBeVisible();
   await editor.getByRole("button", { name: "changes", exact: true }).click();
@@ -297,20 +299,23 @@ test("an agent that asks first shows the exact command or diff, and is approved 
   await expect(rules).toHaveCount(0);
 });
 
-test("the Slack bot is connected with a pasted token and answers in chosen conversations (7.25)", async ({
+test("the Slack bot takes two pasted tokens, tests them, and turns on over Socket Mode (7.25)", async ({
   page,
 }) => {
   const dialog = await settingsPage(page, "Connectors");
   const slack = dialog.getByRole("region", { name: "Slack bot", exact: true });
-  await slack.getByLabel("Slack bot token").fill("xoxb-" + "1".repeat(30));
-  await slack.getByRole("button", { name: "Connect" }).click();
-  await expect(slack.getByText("Connected to Acme as hippo")).toBeVisible();
-  await expect(slack.getByLabel("Slack bot token")).toHaveCount(0);
-  await slack.getByLabel("#ops").check();
+  await slack.getByLabel("App token (xapp-)").fill("xapp-" + "1".repeat(30));
+  await slack.getByLabel("Bot token (xoxb-)").fill("xoxb-" + "1".repeat(30));
+  await slack.getByRole("button", { name: "Save tokens" }).click();
+  await expect(slack.getByLabel("Bot token (xoxb-)")).toHaveValue("");
+  await expect(slack.getByText("Bot token saved.")).toBeVisible();
+  await slack.getByRole("button", { name: "Test tokens" }).click();
+  await expect(slack.getByText("Workspace Acme, bot hippo.")).toBeVisible();
   await slack.getByLabel("Slack bridge").check();
   await expect(slack.getByText("On", { exact: true })).toBeVisible();
-  await slack.getByRole("button", { name: "Disconnect" }).click();
-  await expect(slack.getByLabel("Slack bot token")).toBeVisible();
+  await slack.getByLabel("Slack bridge").uncheck();
+  await slack.getByRole("button", { name: "Clear tokens" }).click();
+  await expect(slack.getByText("No app token saved.")).toBeVisible();
 });
 
 test("a team is made, saved to and read from, with the code shown to its owner (D.07)", async ({

@@ -459,11 +459,16 @@ export async function mockSidecar(
         },
         teams: [] as string[],
         slack: {
-          connected: false,
+          app: false,
+          bot: false,
           on: false,
-          agent: "hippoherman",
-          chosen: [] as string[],
+          team: "",
+          botName: "",
         },
+        sharedNotes: [
+          { id: "s1", note: "Plan for Q4", expires_at: 4102444800, expired: false },
+          { id: "s2", note: "Old draft", expires_at: 1767225600, expired: true },
+        ] as { id: string; note: string; expires_at: number; expired: boolean }[],
         answers: [] as string[],
         agentRules: [] as { label: string }[],
         agentWaiting: [] as Record<string, string>[],
@@ -1352,36 +1357,48 @@ export async function mockSidecar(
             return { files: ["notes.md"], count: 1 };
           case "editor_commit":
             return { repo: true, branch: "main", files: [], branches: ["main", "feature"] };
-          case "slack_state":
-          case "slack_connect":
-          case "slack_disconnect":
-          case "slack_set": {
-            if (args.method === "slack_connect") extras.slack.connected = true;
-            if (args.method === "slack_disconnect") {
-              extras.slack.connected = false;
-              extras.slack.on = false;
+          case "slack_status":
+          case "slack_set_tokens":
+          case "slack_test":
+          case "slack_enable":
+          case "slack_disable": {
+            const s = extras.slack;
+            if (args.method === "slack_set_tokens") {
+              const p = args.params ?? {};
+              if ("app_token" in p) s.app = Boolean(p.app_token);
+              if ("bot_token" in p) s.bot = Boolean(p.bot_token);
+              s.on = false;
+              s.team = "";
+              s.botName = "";
             }
-            if (args.method === "slack_set") {
-              extras.slack.on = Boolean(args.params?.on);
-              extras.slack.chosen = (args.params?.channels as string[]) ?? [];
-              extras.slack.agent = String(args.params?.agent);
+            if (args.method === "slack_test") {
+              if (!s.app || !s.bot) throw new Error("Save both Slack tokens first.");
+              s.team = "Acme";
+              s.botName = "hippo";
             }
+            if (args.method === "slack_enable") {
+              if (!s.app || !s.bot) throw new Error("Save both Slack tokens first.");
+              s.on = true;
+            }
+            if (args.method === "slack_disable") s.on = false;
+            // Tokens are reported as saved or not, never as values.
             return {
-              ...extras.slack,
-              workspace: "Acme",
-              bot: "hippo",
+              app_token: s.app,
+              bot_token: s.bot,
+              on: s.on,
+              connected: s.on,
+              team: s.team,
+              bot: s.botName,
               error: "",
               forwarded: 3,
               answered: 2,
             };
           }
-          case "slack_conversations":
-            return {
-              rows: [
-                { id: "C1234567", name: "#ops", kind: "channel" },
-                { id: "D1234567", name: "Direct message (UANN)", kind: "dm" },
-              ],
-            };
+          case "share_list":
+            return { shares: structuredClone(extras.sharedNotes) };
+          case "share_revoke":
+            extras.sharedNotes = extras.sharedNotes.filter((x) => x.id !== args.params?.id);
+            return { shares: structuredClone(extras.sharedNotes) };
           case "teams_state":
           case "team_create":
           case "team_join":
