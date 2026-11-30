@@ -272,6 +272,18 @@ METHODS: dict[str, Method] = {
         "Choose the conversations, the agent that answers, and switch the bridge on or off.",
         ("agent", "an agent id"),
     ),
+    "slack_status": _m(
+        "Slack over Socket Mode: whether each token is saved, on or off, connected, and the counts."
+    ),
+    "slack_set_tokens": _m(
+        "Save or replace the Slack app token (xapp-) and bot token (xoxb-). An empty value clears one. "
+        "Changing a token switches Slack off.",
+    ),
+    "slack_test": _m("Check the saved Slack tokens with Slack. Shows the team and the bot's name."),
+    "slack_enable": _m(
+        "Connect Slack over Socket Mode, with both tokens saved. Off until this is called."
+    ),
+    "slack_disable": _m("Disconnect Slack and keep the tokens."),
     "teams_state": _m("The teams this account is in, and one team's members and shared items."),
     "team_create": _m("Make a team.", ("name", "the team's name")),
     "team_join": _m("Join a team with its code.", ("code", "the team code")),

@@ -9,6 +9,7 @@ dependencies = [
     "anyio==4.15.1",
     "keyring==25.7.0",
     "pyyaml==6.0.3",
+    "slack-sdk==3.48.0",
     "watchfiles==1.3.0",
 ]
 

@@ -89,6 +89,7 @@ from core.session_shared import (
     _whole,
     logger,
 )
+from core.session_slack import SlackSocketPart
 from core.session_teams import TeamsPart
 from core.session_terminal import TerminalPart
 from core.settings import (
@@ -138,6 +139,7 @@ class Session(
     AppsPart,
     MailPart,
     ExtrasPart,
+    SlackSocketPart,
     TeamsPart,
 ):
     """The vault the serve loop has open, the assistant, and the requests they answer.
