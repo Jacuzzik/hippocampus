@@ -66,8 +66,7 @@ def test_network_mode_defaults_to_converse_and_is_saved(
     path = tmp_path / "settings.toml"
     path.write_text('settings_version = 1\n\n[ai]\nprovider = "claude"\n', encoding="utf-8")
     assert load_settings(path).network_mode == "converse"
-    monkeypatch.setattr(sidecar, "SETTINGS_PATH", path)
-    session = sidecar.Session(tmp_path, Settings(), emit=lambda e: None)
+    session = sidecar.Session(tmp_path, Settings(), emit=lambda e: None, settings_path=path)
     assert session.dispatch({"method": "set_network", "mode": "converse"}) == {
         "mode": "converse",
         "modes": ["off", "listen", "converse", "open"],

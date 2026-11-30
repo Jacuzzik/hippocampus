@@ -28,12 +28,9 @@ def test_bad_tool_names_are_refused(tmp_path: Path) -> None:
         load_settings(path)
 
 
-def test_session_sets_and_lists_the_allowlist(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_session_sets_and_lists_the_allowlist(tmp_path: Path) -> None:
     path = tmp_path / "settings.toml"
-    monkeypatch.setattr(sidecar, "SETTINGS_PATH", path)
-    s = sidecar.Session(tmp_path, Settings(), emit=lambda event: None)
+    s = sidecar.Session(tmp_path, Settings(), emit=lambda event: None, settings_path=path)
     assert s.dispatch({"method": "tools"}) == {"tools": [], "every": True}
     assert s.dispatch({"method": "set_tools", "names": ["read_note"]}) == {"names": ["read_note"]}
     assert s.settings.allowed_tools == ("read_note",)
@@ -42,11 +39,10 @@ def test_session_sets_and_lists_the_allowlist(
     assert s.settings.allowed_tools is None
 
 
-def test_session_refuses_a_bad_set_tools_request(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(sidecar, "SETTINGS_PATH", tmp_path / "settings.toml")
-    s = sidecar.Session(tmp_path, Settings(), emit=lambda event: None)
+def test_session_refuses_a_bad_set_tools_request(tmp_path: Path) -> None:
+    s = sidecar.Session(
+        tmp_path, Settings(), emit=lambda event: None, settings_path=tmp_path / "settings.toml"
+    )
     with pytest.raises(ValueError, match="list of tool names"):
         s.dispatch({"method": "set_tools", "names": "read_note"})
     assert s.settings.allowed_tools is None

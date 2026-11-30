@@ -44,8 +44,7 @@ def test_the_window_call_saves_and_the_status_check_uses_it(
     import core.__main__ as sidecar
 
     path = tmp_path / "settings.toml"
-    monkeypatch.setattr(session_settings, "SETTINGS_PATH", path)
-    session = sidecar.Session(tmp_path, Settings(), emit=lambda e: None)
+    session = sidecar.Session(tmp_path, Settings(), emit=lambda e: None, settings_path=path)
     seen: list[str] = []
 
     class _Closed:

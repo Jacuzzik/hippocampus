@@ -375,7 +375,7 @@ class Session(
         ):
             raise ValueError('"names" must be a list of tool names, or null for every tool')
         allowed = None if names is None else tuple(names)
-        save_allowed_tools(allowed, SETTINGS_PATH)  # raises ValueError on a bad name
+        save_allowed_tools(allowed, self.settings_path)  # raises ValueError on a bad name
         self.settings = replace(self.settings, allowed_tools=allowed)
         logger.info(
             "assistant tool allowlist set to %s", "every tool" if allowed is None else allowed
@@ -452,7 +452,7 @@ class Session(
             if not isinstance(row, dict):
                 raise ValueError(f'"{scope}" needs five_hour, daily, weekly and monthly caps')
             caps[scope] = Caps(**{w: _whole(row.get(w), w) for w in CAP_WINDOWS})
-        save_budget(caps["app"], caps["assistant"], SETTINGS_PATH)
+        save_budget(caps["app"], caps["assistant"], self.settings_path)
         self.settings = replace(
             self.settings, budget=caps["app"], assistant_budget=caps["assistant"]
         )
@@ -475,7 +475,7 @@ class Session(
         mode = request.get("mode")
         if not isinstance(mode, str):
             raise ValueError('"set_network" needs a "mode"')
-        save_network_mode(mode, SETTINGS_PATH)  # raises ValueError on a bad mode
+        save_network_mode(mode, self.settings_path)  # raises ValueError on a bad mode
         network.set_mode(mode)
         self.settings = replace(self.settings, network_mode=mode)
         self.note("setting", text=f"network set to {mode}")

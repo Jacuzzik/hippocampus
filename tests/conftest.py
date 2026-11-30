@@ -40,3 +40,23 @@ def own_hive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "HIVE_DIR", hive)
     monkeypatch.setattr(sidecar, "HIVE_DIR", hive)
     return hive
+
+
+# The repo's own config/settings.toml must not change while the suite runs: every test that saves
+# settings points at a temp file. This compares the file before and after, and fails the run if it changed.
+_REPO_SETTINGS = Path(__file__).resolve().parent.parent / "config" / "settings.toml"
+_repo_settings_before: bytes | None = None
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    global _repo_settings_before
+    _repo_settings_before = _REPO_SETTINGS.read_bytes() if _REPO_SETTINGS.is_file() else None
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    after = _REPO_SETTINGS.read_bytes() if _REPO_SETTINGS.is_file() else None
+    if after != _repo_settings_before:
+        print(
+            f"\nFAILED: the suite changed {_REPO_SETTINGS}; a test saved settings to the real config."
+        )
+        session.exitstatus = 1
