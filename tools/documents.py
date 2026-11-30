@@ -1,14 +1,21 @@
-"""Documents in the vault that are not notes (7.12): plain text, CSV and PDF files, searched and read on demand.
+"""Documents in the vault that are not notes (7.12): plain text, CSV and PDF files, searched and read.
 
-Nothing is indexed ahead of time, so an idle app spends nothing on them. A PDF's text comes from the `pdftotext`
-program (poppler) with a time limit, and is kept in memory per file and modification time.
+An index of their text is kept in memory. Each search checks every file's modification time and reads again only
+the files that changed or were added, and drops the ones that are gone, so the index follows the folder without a
+background job. When Ollama has an embedding model, each document also gets a vector, and a search finds documents
+close in meaning as well as by words. A PDF's text comes from the `pdftotext` program (poppler) with a time limit.
 """
 
+import logging
 import os
 import shutil
 import subprocess
 import threading
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
+from core import semantic
 
 KINDS = (".txt", ".csv", ".pdf")
 READ_MAX = 20_000
@@ -17,8 +24,16 @@ FILES_MAX = 2000
 PDF_PAGES = 50
 PDF_TIMEOUT_S = 10
 SNIPPET = 80
+INDEX_TEXT_MAX = 20_000
+EMBED_TEXT_MAX = 2_000
+EMBED_BATCH = 16
+SIMILAR_MIN = 0.5  # cosine similarity a document needs to be listed as close in meaning
 _cache: dict[tuple[str, float], str] = {}
+# Absolute path -> {"mtime", "text", "v"} (v: the embedding vector, or None). Shared by the app and the tools.
+_index: dict[str, dict[str, Any]] = {}
 _lock = threading.Lock()
+logger = logging.getLogger("hippocampus.documents")
+Embed = Callable[[list[str]], list[list[float]]]
 
 
 def files(root: Path) -> list[Path]:
@@ -74,21 +89,83 @@ def inside(root: Path, value: object) -> Path:
     return target
 
 
-def search(root: Path, query: str) -> list[str]:
-    """One line per matching document: its path and the text around the first match. Names match too."""
+def embedder() -> Embed | None:
+    """Embeddings from the installed Ollama model, or None when Ollama is off or has no embedding model."""
+    model = semantic.installed_embedding_model()
+    if model is None:
+        return None
+    return lambda texts: semantic.ollama_embed(texts, model)
+
+
+def refresh(root: Path, embed: Embed | None = None) -> dict[str, int]:
+    """Bring the index up to date. Only new or changed documents are read again, and gone ones are dropped.
+
+    With `embed`, each document that is read again also gets a vector. A failed embedding is logged and the
+    documents are kept without vectors, so the text search still works.
+    """
+    prefix = str(root) + os.sep
+    with _lock:
+        old = {key: row for key, row in _index.items() if key.startswith(prefix)}
+    fresh: dict[str, dict[str, Any]] = {}
+    todo: list[tuple[str, float, str]] = []
+    for path in files(root):
+        key = str(path)
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            continue
+        kept = old.get(key)
+        if kept is not None and kept["mtime"] == mtime:
+            fresh[key] = kept
+            continue
+        try:
+            text = text_of(path)[:INDEX_TEXT_MAX]
+        except (OSError, ValueError) as error:
+            logger.warning("document %s is not indexed: %s", key, error)
+            text = ""
+        todo.append((key, mtime, text))
+        fresh[key] = {"mtime": mtime, "text": text, "v": None}
+    if embed is not None and todo:
+        try:
+            for start in range(0, len(todo), EMBED_BATCH):
+                part = todo[start : start + EMBED_BATCH]
+                vectors = embed([f"{Path(k).stem}\n{t[:EMBED_TEXT_MAX]}" for k, _, t in part])
+                for (key, _, _), vector in zip(part, vectors, strict=False):
+                    fresh[key]["v"] = vector
+        except (ValueError, OSError) as error:
+            logger.warning("documents are indexed by text only: %s", error)
+    with _lock:
+        for key in old:
+            if key not in fresh:
+                _index.pop(key, None)
+        _index.update(fresh)
+    return {"files": len(fresh), "read": len(todo)}
+
+
+def search(root: Path, query: str, embed: Embed | None = None) -> list[str]:
+    """One line per matching document: its path and the text around the first match. Names match too.
+
+    Documents close in meaning to the question are listed after them, marked "(similar in meaning)", when an
+    embedding model is installed.
+    """
     needle = query.strip().casefold()
     if not needle:
         raise ValueError('"query" is empty')
+    if embed is None:
+        embed = embedder()
+    refresh(root, embed)
+    prefix = str(root) + os.sep
+    with _lock:
+        rows = sorted((key, row) for key, row in _index.items() if key.startswith(prefix))
     hits: list[str] = []
-    for path in files(root):
-        rel = path.relative_to(root).as_posix()
-        try:
-            text = text_of(path)
-        except (OSError, ValueError):
-            text = ""
+    matched: set[str] = set()
+    for key, row in rows:
+        rel = Path(key).relative_to(root).as_posix()
+        text = row["text"]
         at = text.casefold().find(needle)
         if at < 0 and needle not in rel.casefold():
             continue
+        matched.add(key)
         snippet = (
             " ".join(text[max(0, at - SNIPPET) : at + len(needle) + SNIPPET].split())
             if at >= 0
@@ -96,5 +173,30 @@ def search(root: Path, query: str) -> list[str]:
         )
         hits.append(f"{rel}: {snippet}" if snippet else rel)
         if len(hits) >= HITS_MAX:
-            break
+            return hits
+    vectored = [(key, row["v"]) for key, row in rows if row["v"] and key not in matched]
+    if embed is not None and vectored:
+        try:
+            [question] = embed([query.strip()])
+        except (ValueError, OSError) as error:
+            logger.warning("meaning search is off for this question: %s", error)
+            return hits
+        ranked = sorted(
+            ((semantic._cosine(question, vector), key) for key, vector in vectored), reverse=True
+        )
+        for score, key in ranked:
+            if score < SIMILAR_MIN or len(hits) >= HITS_MAX:
+                break
+            hits.append(f"{Path(key).relative_to(root).as_posix()}: (similar in meaning)")
     return hits
+
+
+def state(root: Path) -> dict[str, Any]:
+    """How many documents the index holds, and whether they have vectors."""
+    prefix = str(root) + os.sep
+    with _lock:
+        rows = [row for key, row in _index.items() if key.startswith(prefix)]
+    return {
+        "documents": len(rows),
+        "with_meaning": sum(1 for row in rows if row["v"]),
+    }

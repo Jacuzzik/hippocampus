@@ -62,3 +62,54 @@ def test_a_pdf_without_pdftotext_says_so(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(documents.shutil, "which", lambda name: None)
     with pytest.raises(ValueError, match="pdftotext"):
         documents.text_of(root / "a.pdf")
+
+
+def test_refresh_reads_only_changed_documents_and_drops_removed_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _vault(tmp_path)
+    reads: list[str] = []
+    real = documents.text_of
+
+    def counting(path: Path) -> str:
+        reads.append(path.name)
+        return real(path)
+
+    monkeypatch.setattr(documents, "text_of", counting)
+    documents.refresh(root, embed=None)
+    assert sorted(reads) == ["plan.txt", "prices.csv"]
+    reads.clear()
+    documents.refresh(root, embed=None)
+    assert reads == []  # nothing changed, nothing read again
+    (root / "prices.csv").write_text("item,price\nvase,55\n", encoding="utf-8")
+    (root / "docs" / "plan.txt").unlink()
+    documents.refresh(root, embed=None)
+    assert reads == ["prices.csv"]
+    assert documents.state(root) == {"documents": 1, "with_meaning": 0}
+    assert documents.search(root, "launch") == []
+
+
+def test_meaning_search_lists_close_documents_after_word_matches(tmp_path: Path) -> None:
+    root = _vault(tmp_path)
+
+    def embed(texts: list[str]) -> list[list[float]]:
+        # Toy vectors: text about the vase points one way, everything else the other way.
+        return [[1.0, 0.0] if "vase" in t.lower() else [0.0, 1.0] for t in texts]
+
+    assert documents.search(root, "vase cost", embed=embed) == ["prices.csv: (similar in meaning)"]
+    assert documents.state(root) == {"documents": 2, "with_meaning": 2}
+    assert documents.search(root, "launch", embed=embed) == [
+        "docs/plan.txt: The launch is on Friday. Bring the banner."
+    ]
+
+
+def test_a_failing_embedder_keeps_the_text_search(tmp_path: Path) -> None:
+    root = _vault(tmp_path)
+
+    def broken(texts: list[str]) -> list[list[float]]:
+        raise ValueError("Ollama is not running here.")
+
+    assert documents.search(root, "launch", embed=broken) == [
+        "docs/plan.txt: The launch is on Friday. Bring the banner."
+    ]
+    assert documents.state(root) == {"documents": 2, "with_meaning": 0}
