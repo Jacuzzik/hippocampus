@@ -4,6 +4,7 @@ Off until both tokens are saved and the user turns it on (`slack_enable`). Chang
 switches it off again, so the new tokens are tested before anything runs. Tokens go to the keychain only.
 """
 
+import logging
 import time
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,10 @@ from core.session_shared import KEYCHAIN_MISSING
 APP_KEY = "slack-app-token"
 BOT_KEY = "slack-bot-token"
 RETRY_S = 60  # how long to wait before a failed connection is tried again
+OLD_BOT_KEY = (
+    "slack-bot"  # the retired polling bridge's bot token; moved to BOT_KEY once, then cleared
+)
+log = logging.getLogger(__name__)
 
 
 def _outbound() -> None:
@@ -32,6 +37,24 @@ def _has(name: str) -> bool:
         return keys.get_key(name) is not None
     except KeyringError:
         return False
+
+
+def _move_old_bot_token() -> None:
+    """Carry the bot token of the retired polling bridge over to the Socket Mode bot token, then clear the old one.
+
+    A bot token already saved for Socket Mode is kept as it is. A keychain problem is logged and tried again later.
+    """
+    try:
+        old = keys.get_key(OLD_BOT_KEY)
+        if not old:
+            return
+        if keys.get_key(BOT_KEY) is None:
+            keys.set_key(BOT_KEY, old)
+        keys.clear_key(OLD_BOT_KEY)
+    except KeyringError:
+        log.warning(
+            "Could not move the old Slack bot token: the keychain is not reachable", exc_info=True
+        )
 
 
 class SlackSocketPart:
@@ -56,6 +79,7 @@ class SlackSocketPart:
         return self.__dict__["_slack_socket"]  # type: ignore[no-any-return]
 
     def _slack_socket_tokens(self) -> tuple[str, str]:
+        _move_old_bot_token()
         try:
             app, bot = keys.get_key(APP_KEY), keys.get_key(BOT_KEY)
         except KeyringError as error:
@@ -78,6 +102,7 @@ class SlackSocketPart:
         self._extras_save(slack_socket_team=who["team"], slack_socket_bot=who["bot"])
 
     def slack_socket_status(self) -> dict[str, Any]:
+        _move_old_bot_token()
         saved = self._extras()
         bridge = self.__dict__.get("_slack_socket")
         return {

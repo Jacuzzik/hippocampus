@@ -232,17 +232,35 @@ def jobs(saved: int, enabled: int) -> Row:
     return row("jobs", "Scheduled jobs", what, "Connected", f"{saved} set, {enabled} on.")
 
 
+def slack(status: dict[str, Any]) -> Row:
+    """The Slack row, read from the Socket Mode status (session_slack.slack_socket_status). Never shows a token."""
+    what = "One bot that answers in Slack when it is mentioned or sent a direct message."
+    if not (status.get("app_token") and status.get("bot_token")):
+        return row(
+            "slack",
+            "Slack",
+            what,
+            "Needs setup",
+            "Save the app token (xapp-) and the bot token (xoxb-) under Settings.",
+            "An app token and a bot token",
+        )
+    if status.get("error"):
+        return row("slack", "Slack", what, "Error", str(status["error"]))
+    if status.get("connected"):
+        team = status.get("team") or "the workspace"
+        return row("slack", "Slack", what, "Connected", f"Socket Mode is on in {team}.")
+    return row(
+        "slack",
+        "Slack",
+        what,
+        "Not connected",
+        "Both tokens are saved. Turn Slack on to connect.",
+    )
+
+
 def planned() -> list[Row]:
     token = "A browser sign-in and a token in the OS keychain"
     rows = [
-        row(
-            "slack",
-            "Slack",
-            "One bot that answers in chosen channels and replies in threads.",
-            "Needs setup",
-            "No Slack calls are built yet.",
-            "A token store and a message bridge in the backend",
-        ),
         row(
             "responders",
             "Default responders",

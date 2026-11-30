@@ -217,3 +217,43 @@ def test_disable_stops_the_socket_and_keeps_the_tokens(session: Any) -> None:
     status = session.dispatch({"method": "slack_disable"})
     assert status["on"] is False and status["connected"] is False
     assert status["app_token"] is True and status["bot_token"] is True
+
+
+def test_the_retired_polling_methods_answer_with_the_socket_mode_message(session: Any) -> None:
+    for method in ("slack_connect", "slack_set", "slack_state", "slack_disconnect"):
+        with pytest.raises(ValueError, match="Slack now uses Socket Mode: use slack_set_tokens"):
+            session.dispatch(
+                {"method": method, "token": "x", "channels": [], "agent": "a", "on": False}
+            )
+    with pytest.raises(ValueError, match="Socket Mode"):
+        session.dispatch({"method": "slack_conversations"})
+
+
+def test_the_old_bot_token_moves_to_socket_mode_once_and_is_cleared(session: Any) -> None:
+    import core.session_slack as slack_mixin
+
+    old = "xoxb-" + "9" * 30
+    session.store[slack_mixin.OLD_BOT_KEY] = old
+    status = session.dispatch({"method": "slack_status"})
+    assert status["bot_token"] is True and status["app_token"] is False
+    assert session.store == {slack_mixin.BOT_KEY: old}
+
+    # A bot token already saved for Socket Mode is kept; the old one is only cleared.
+    session.store[slack_mixin.OLD_BOT_KEY] = "xoxb-" + "8" * 30
+    session.dispatch({"method": "slack_status"})
+    assert (
+        session.store[slack_mixin.BOT_KEY] == old and slack_mixin.OLD_BOT_KEY not in session.store
+    )
+
+
+def test_the_connector_row_reads_the_socket_mode_status() -> None:
+    from core import connectors
+
+    off = {"app_token": True, "bot_token": True, "connected": False, "on": False}
+    assert connectors.slack(off)["state"] == "Not connected"
+    assert connectors.slack({"app_token": False, "bot_token": True})["state"] == "Needs setup"
+    on = {**off, "connected": True, "team": "Acme"}
+    row = connectors.slack(on)
+    assert row["state"] == "Connected" and "Acme" in row["reason"]
+    assert connectors.slack({**on, "error": "Slack said: invalid_auth."})["state"] == "Error"
+    assert APP not in str(connectors.slack({**on, "error": "x"}))

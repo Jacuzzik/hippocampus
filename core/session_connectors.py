@@ -47,6 +47,7 @@ class ConnectorsPart:
             local = [
                 connectors.webhooks(len(webhook_store.load(self.webhooks_path))),
                 connectors.jobs(*self._job_counts()),
+                connectors.slack(self.slack_socket_status()),
             ]
             results = {name: future.result() for name, future in slow.items()}
         checks = [

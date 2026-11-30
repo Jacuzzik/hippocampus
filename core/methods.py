@@ -262,16 +262,12 @@ METHODS: dict[str, Method] = {
         ("decision", "once, folder or deny"),
     ),
     "approvals_rule_remove": _m("Forget one folder rule.", ("index", "the rule's position")),
-    "slack_state": _m(
-        "Whether the Slack bot is connected, which conversations it answers in, and its counts."
-    ),
-    "slack_connect": _m("Connect the Slack bot with its token.", ("token", "the bot token")),
-    "slack_disconnect": _m("Forget the Slack bot token and stop the bridge."),
-    "slack_conversations": _m("The channels and direct messages the bot is in."),
-    "slack_set": _m(
-        "Choose the conversations, the agent that answers, and switch the bridge on or off.",
-        ("agent", "an agent id"),
-    ),
+    # Retired with the polling bridge: each answers "Slack now uses Socket Mode: use slack_set_tokens".
+    "slack_state": _m("Retired. Use slack_status."),
+    "slack_connect": _m("Retired. Use slack_set_tokens."),
+    "slack_disconnect": _m("Retired. Use slack_set_tokens with empty tokens."),
+    "slack_conversations": _m("Retired. Slack now uses Socket Mode."),
+    "slack_set": _m("Retired. Use slack_enable and slack_disable."),
     "slack_status": _m(
         "Slack over Socket Mode: whether each token is saved, on or off, connected, and the counts."
     ),
