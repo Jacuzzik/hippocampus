@@ -51,3 +51,34 @@ def test_a_webhook_file_with_an_unknown_kind_is_refused(tmp_path: Path) -> None:
     path.write_text('[{"id": "a", "name": "x", "kind": "shell"}]', encoding="utf-8")
     with pytest.raises(ValueError, match="known"):
         webhooks.load(path)
+
+
+def test_a_webhook_tied_to_an_agent_sends_its_result_to_that_agent_inbox(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core import inbox
+
+    session = session_at(tmp_path)
+    saved = session.dispatch(
+        {"method": "save_webhook", "name": "Nightly", "kind": "link_check", "agent": "ada"}
+    )
+    hook = saved["webhooks"][0]
+    assert hook["agent"] == "ada"
+    with pytest.raises(ValueError, match="agent"):
+        session.dispatch(
+            {"method": "save_webhook", "name": "x", "kind": "link_check", "agent": "../god"}
+        )
+    monkeypatch.setattr(session, "_link_check", lambda: "Check: 2 broken links")
+    session.dispatch({"method": "run_webhook", "id": hook["id"], "approve": True})
+    waiting = inbox.pending(session.hive_path, "ada")
+    assert len(waiting) == 1
+    message = waiting[0][1]
+    assert message["subject"] == "[webhook] Nightly"
+    assert "Check: 2 broken links" in message["body"]
+    assert message["from"] == "webhook"
+
+
+def test_a_webhook_without_an_agent_keeps_its_saved_shape(tmp_path: Path) -> None:
+    session = session_at(tmp_path)
+    saved = session.dispatch({"method": "save_webhook", "name": "Plain", "kind": "link_check"})
+    assert saved["webhooks"][0].keys() == {"id", "name", "kind"}

@@ -6,11 +6,14 @@ app, and it only runs that local job. Nothing listens on a port and nothing is s
 
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Any
 
 from core import jobs
+
+AGENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 def load(path: Path) -> list[dict[str, Any]]:
@@ -31,13 +34,24 @@ def save(path: Path, hooks: list[dict[str, Any]]) -> None:
     os.replace(temp, path)
 
 
-def add(hooks: list[dict[str, Any]], name: str, kind: str) -> list[dict[str, Any]]:
-    """A new list with one webhook added. The id is made here, never taken from the app."""
+def add(
+    hooks: list[dict[str, Any]], name: str, kind: str, agent: object = ""
+) -> list[dict[str, Any]]:
+    """A new list with one webhook added. The id is made here, never taken from the app.
+
+    `agent` (optional, 7.26) is the agent whose inbox gets the result of each run.
+    """
     if not isinstance(name, str) or not name.strip():
         raise ValueError('"save_webhook" needs a non-empty "name"')
     if kind not in jobs.KINDS:
         raise ValueError(f'"kind" must be one of {", ".join(jobs.KINDS)}')
-    return [*hooks, {"id": uuid.uuid4().hex, "name": name.strip(), "kind": kind}]
+    if agent is None or agent == "":
+        row: dict[str, Any] = {"id": uuid.uuid4().hex, "name": name.strip(), "kind": kind}
+    else:
+        if not isinstance(agent, str) or not AGENT_ID.fullmatch(agent):
+            raise ValueError('"agent" must be the id of an agent (letters, digits, - and _)')
+        row = {"id": uuid.uuid4().hex, "name": name.strip(), "kind": kind, "agent": agent}
+    return [*hooks, row]
 
 
 def remove(hooks: list[dict[str, Any]], hook_id: str) -> list[dict[str, Any]]:
@@ -60,6 +74,7 @@ def _check(hooks: object) -> None:
         and isinstance(h.get("id"), str)
         and isinstance(h.get("name"), str)
         and h.get("kind") in jobs.KINDS
+        and (h.get("agent") is None or isinstance(h.get("agent"), str))
         for h in hooks
     ):
         raise ValueError(

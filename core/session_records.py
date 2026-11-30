@@ -11,6 +11,7 @@ from core import (
     app_log,
     crash_log,
     exports,
+    inbox,
     webhooks,
 )
 
@@ -91,7 +92,10 @@ class RecordsPart:
 
     def save_webhook(self, request: dict[str, Any]) -> dict[str, Any]:
         hooks = webhooks.add(
-            webhooks.load(self.webhooks_path), request.get("name"), request.get("kind")
+            webhooks.load(self.webhooks_path),
+            request.get("name"),
+            request.get("kind"),
+            request.get("agent", ""),
         )
         webhooks.save(self.webhooks_path, hooks)
         return self.webhooks_state()
@@ -118,6 +122,16 @@ class RecordsPart:
         result = run()
         self.note("approval", tool="run_webhook", tier="act", approved=True, by="card")
         self.note("handoff", text=result)
+        agent = hook.get("agent")
+        if agent:
+            # 7.26: the result goes to the agent the webhook is tied to, as a message in its inbox.
+            inbox.send(
+                self.hive_path,
+                "webhook",
+                str(agent),
+                f"[webhook] {hook.get('name')}",
+                result,
+            )
         return {"result": result}
 
     @property

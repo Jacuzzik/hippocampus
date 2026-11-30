@@ -317,6 +317,15 @@ def run_checks(side: Sidecar) -> list[tuple[str, str | None]]:
     )
 
     check(
+        "save_webhook tied to an agent keeps the agent",
+        "save_webhook",
+        {"name": "smoke-hook", "kind": "link_check", "agent": "smoke-agent"},
+        expect_result(
+            lambda r: any(w.get("agent") == "smoke-agent" for w in r.get("webhooks", [])),
+            "webhook with its agent",
+        ),
+    )
+    check(
         "context_action with no running agent hands off (no command line)",
         "context_action",
         {"agent": "smoke-agent", "action": "compact"},
