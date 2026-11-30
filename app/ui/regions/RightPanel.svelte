@@ -285,7 +285,10 @@
     <!-- Every agent's panel is mounted at launch so its terminal starts in the background (kept hidden when not shown). -->
     {#each addedAgents.list.filter((a) => !archived.ids.includes(a.id)) as item (item.id)}
       <div class="pane" hidden={tab !== "agent" || selection.id !== item.id}>
-        <AgentPanel agent={item} />
+        <AgentPanel
+          agent={item}
+          shown={tab === "agent" && selection.id === item.id}
+        />
       </div>
     {/each}
     <!-- A tab opened once stays mounted (hidden) so a switch does not reload its list or lose its scroll. -->

@@ -1119,6 +1119,9 @@ export async function mockSidecar(
           case "terminal_stop":
             terminalCalls.push({ method: args.method, ...args.params });
             return { ok: true };
+          case "terminal_detach":
+            terminalCalls.push({ method: args.method, ...args.params });
+            return { running: true };
           case "logs":
             return {
               path: "/home/me/.hippocampus/logs/backend.log",

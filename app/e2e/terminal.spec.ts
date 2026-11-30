@@ -122,6 +122,55 @@ test("an added agent runs in the same terminal, and block tools restarts it", as
   ).toContainText("Handed to Hippoherman. The note is Handoffs/");
 });
 
+test("leaving an agent's tab detaches its CLI, and coming back reattaches it", async ({
+  page,
+}) => {
+  await page
+    .getByLabel("Agents")
+    .getByRole("button", { name: "+ Add agent" })
+    .click();
+  const add = page.getByRole("dialog", { name: "Add agent" });
+  await add.getByRole("textbox", { name: "Name", exact: true }).fill("Ada");
+  await add.getByRole("button", { name: "Next" }).click();
+  await add.getByLabel("Folder in workspaces").selectOption("IT");
+  await add.getByRole("button", { name: "Next" }).click();
+  await add.getByRole("button", { name: "claude-sonnet-5-5" }).click();
+  await add.getByRole("button", { name: "Next" }).click();
+  await add
+    .getByRole("textbox", { name: "Goal", exact: true })
+    .fill("Tidy the inbox notes");
+  await add.getByRole("button", { name: "Spawn" }).click();
+
+  await expect(
+    page.getByLabel("Terminal for Ada").locator(".xterm"),
+  ).toHaveCount(1);
+  const methods = async (): Promise<string[]> =>
+    (await calls(page))
+      .filter((call) => call.agent !== "hippoherman")
+      .map((call) => call.method);
+  await page.getByLabel("Agents").getByText("Ada").click();
+  await expect.poll(methods).toEqual(["terminal_start"]);
+
+  // TALK on the main card opens the main agent's tab: Ada's tab is left, so its CLI is detached.
+  await page
+    .getByLabel("Agents")
+    .getByRole("button", { name: "TALK", exact: true })
+    .first()
+    .click();
+  await expect.poll(methods).toEqual(["terminal_start", "terminal_detach"]);
+
+  // Back on Ada's tab: the CLI is started again (reattached), not stopped.
+  await page.getByLabel("Agents").getByText("Ada").click();
+  await expect
+    .poll(methods)
+    .toEqual(["terminal_start", "terminal_detach", "terminal_start"]);
+  expect((await calls(page)).at(-1)).toMatchObject({
+    method: "terminal_start",
+    block_tools: false,
+  });
+  expect(await methods()).not.toContain("terminal_stop");
+});
+
 test("TALK on the main agent's card puts the cursor in its message box", async ({
   page,
 }) => {

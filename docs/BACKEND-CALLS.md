@@ -37,7 +37,7 @@ A name the file builds at run time is not listed.
 | `ui/regions/GraphRegion.svelte` | `system` | yes |
 | `ui/regions/HistoryPanel.svelte` | `activity` | yes |
 | `ui/regions/InboxPanel.svelte` | `inbox`, `inbox_search`, `inbox_thread`, `task_send` | yes |
-| `ui/regions/LiveTerminal.svelte` | `terminal_input`, `terminal_resize`, `terminal_start` | yes |
+| `ui/regions/LiveTerminal.svelte` | `terminal_detach`, `terminal_input`, `terminal_resize`, `terminal_start` | yes |
 | `ui/regions/MemoryPanel.svelte` | `memory` | yes |
 | `ui/regions/MonitorPanel.svelte` | `breakers`, `budget`, `ci`, `connectors`, `engine`, `issues`, `set_engine`, `terminal_stop`, `tokens` | yes |
 | `ui/regions/OwnerCards.svelte` | `card_create`, `card_note`, `card_update`, `cards` | yes |

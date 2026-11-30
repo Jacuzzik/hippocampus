@@ -23,7 +23,9 @@
   import McpServers from "./McpServers.svelte";
   import CodeEditor from "./CodeEditor.svelte";
 
-  let { agent }: { agent: SavedAgent } = $props();
+  // `shown`: this agent's tab is the one on screen. Leaving it detaches the CLI; coming back reattaches it.
+  let { agent, shown = true }: { agent: SavedAgent; shown?: boolean } =
+    $props();
 
   // Remote control status (7.32): read back from the agent's own terminal every 15 seconds.
   let remote = $state<{ state: string; url: string | null } | null>(null);
@@ -489,6 +491,7 @@
     {fontSize}
     label={`Terminal for ${agent.name}`}
     hidden={view !== "terminal"}
+    active={shown}
     restore="redraw"
     trimRow
     onoutput={queue.output}

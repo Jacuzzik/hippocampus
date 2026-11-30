@@ -9,7 +9,7 @@
   import { cssToken, fontToken } from "../cssToken.ts";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { bootTask } from "../owner/bootTasks.svelte.ts";
   import { backend } from "../backend.svelte.ts";
   import { prefs } from "../prefs.svelte.ts";
@@ -29,6 +29,7 @@
     restore = "replay",
     trimRow = false,
     followEngine = false,
+    active = true,
     onoutput,
     onstate,
   }: {
@@ -48,6 +49,8 @@
     trimRow?: boolean;
     /** The main agent only: a model change in the Monitor tab starts a new session in this terminal. */
     followEngine?: boolean;
+    /** False while the agent's tab is not shown: the CLI is detached (it keeps running); true again reattaches it. */
+    active?: boolean;
     onoutput?: (data: string) => void;
     onstate?: (state: TerminalState, exitCode: number | null) => void;
   } = $props();
@@ -207,7 +210,10 @@
   }
 
   // Starts the CLI, or reattaches to the one already running for this agent.
-  async function startSession(p: string): Promise<void> {
+  async function startSession(
+    p: string,
+    replay = restore === "replay",
+  ): Promise<void> {
     if (!term) return;
     try {
       const started = await invoke<{ replay?: string }>("sidecar_call", {
@@ -223,7 +229,7 @@
         },
       });
       // reset() clears modes left by the old screen (alt buffer, cursor, colours) so the replay draws cleanly.
-      if (restore === "replay" && started?.replay) {
+      if (replay && started?.replay) {
         term.reset();
         term.write(started.replay);
       }
@@ -286,6 +292,36 @@
         "\r\n[the backend restarted; this agent was started again]\r\n",
       ),
     );
+  });
+
+  // Leaving an agent's tab detaches its CLI (it keeps running with no window on it). Showing the tab again
+  // starts it, which reattaches and writes the saved replay. The first value only sets the starting state.
+  let shown: boolean | undefined;
+  let detached = false;
+  $effect(() => {
+    const on = active;
+    if (shown === undefined) {
+      shown = on;
+      return;
+    }
+    if (on === shown) return;
+    shown = on;
+    untrack(() => {
+      if (on) {
+        // Only a terminal this tab detached is started again; the first showing does not start it twice.
+        if (!detached) return;
+        detached = false;
+        if (term) void startSession(provider, true);
+        return;
+      }
+      detached = true;
+      invoke("sidecar_call", {
+        method: "terminal_detach",
+        params: { agent: agentId },
+      }).catch((cause: unknown) =>
+        console.error(`terminal_detach failed for ${agentId}:`, cause),
+      );
+    });
   });
 
   onMount(() => {
