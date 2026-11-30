@@ -590,3 +590,27 @@ test("local telemetry is off by default, and the Privacy page says nothing is se
   await toggle.check({ force: true });
   await expect(toggle).toBeChecked();
 });
+
+test("a memory search that falls back to text search shows its notice once, above the results", async ({
+  page,
+}) => {
+  await mockSidecar(page);
+  await page.goto("/");
+  await page.evaluate(() => {
+    (window as unknown as { __memoryNotice: string }).__memoryNotice =
+      "Search by meaning needs Ollama with an embedding model. Text search still works.";
+  });
+  const dialog = await openSettings(page);
+  await dialog.getByRole("tab", { name: "Memory" }).click();
+  await dialog.getByLabel("Search memory").fill("ideas");
+  await dialog.getByLabel("Search memory").press("Enter");
+  const results = dialog.getByRole("list", { name: "Memory results" });
+  await expect(results).toContainText("ideas/memory.md");
+  const notice = dialog.getByText(
+    "Search by meaning needs Ollama with an embedding model. Text search still works.",
+  );
+  await expect(notice).toHaveCount(1);
+  const noticeBox = await notice.boundingBox();
+  const resultsBox = await results.boundingBox();
+  expect(noticeBox && resultsBox && noticeBox.y < resultsBox.y).toBe(true);
+});

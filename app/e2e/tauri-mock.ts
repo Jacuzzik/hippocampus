@@ -1059,9 +1059,16 @@ export async function mockSidecar(
               max_bytes: 32000,
             };
           case "memory_search":
-            if (args.params?.mode === "meaning")
-              throw new Error("Not set up: no embedding model is installed.");
-            return { mode: "text", hits: ["ideas/memory.md"] };
+            // As core/memory.py: a search by meaning with no model answers text search and says why.
+            return {
+              mode: "text",
+              hits: ["ideas/memory.md"],
+              notice:
+                (window as unknown as { __memoryNotice?: string }).__memoryNotice ??
+                (args.params?.mode === "meaning"
+                  ? "Search by meaning needs Ollama with an embedding model. Text search still works."
+                  : undefined),
+            };
           case "system":
             return { cpu: 42, ram: 61, swap: 12, disk: 33, disk_free: 120.5 };
           case "chat_history":

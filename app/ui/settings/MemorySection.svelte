@@ -11,12 +11,15 @@
   type Hits = {
     mode: "text" | "meaning";
     hits: (string | { path: string; score: number })[];
+    // Set when a search by meaning fell back to text search: why (one quiet line).
+    notice?: string;
   };
 
   let status = $state<MemoryStatus | null>(null);
   let mode = $state<"text" | "meaning">("text");
   let query = $state("");
   let results = $state<string[] | null>(null);
+  let notice = $state<string | null>(null);
   let error = $state<string | null>(null);
   // True while a search runs (13.03): search by meaning can take a few seconds.
   let busy = $state(false);
@@ -33,6 +36,7 @@
 
   async function search(): Promise<void> {
     error = null;
+    notice = null;
     busy = true;
     try {
       const found = await invoke<Hits>("sidecar_call", {
@@ -44,6 +48,7 @@
           ? hit
           : `${hit.path} (${Math.round(hit.score * 100)}%)`,
       );
+      notice = found.mode === "text" ? (found.notice ?? null) : null;
     } catch (cause) {
       error = String(cause);
     } finally {
@@ -92,6 +97,7 @@
       >{busy ? "Searching…" : "Search"}</Button
     >
   </form>
+  {#if notice}<p class="hint">{notice}</p>{/if}
   {#if results}
     {#if results.length === 0}
       <p class="muted">No memory notes match.</p>
