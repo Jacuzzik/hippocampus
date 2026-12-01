@@ -48,7 +48,7 @@ jobs:
           # A test timeout ends the process at once; unbuffered output and -s keep its dump in the log.
           PYTHONUNBUFFERED: "1"
         run: |
-          uv run pytest -s > pytest.log 2>&1
+          uv run pytest -v -s -o faulthandler_timeout=20 > pytest.log 2>&1
           status=$?
           tail -n 800 pytest.log
           exit $status
