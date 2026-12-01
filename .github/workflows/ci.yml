@@ -70,15 +70,15 @@ jobs:
         continue-on-error: true
         shell: bash
         run: uv run pytest tests/test_repo_files.py tests/test_soak.py tests/test_startup_budget.py > bisect-root.log 2>&1; s=$?; tail -n 40 bisect-root.log; echo "exit $s"
-      - name: Bisect core files
+      - name: Bisect exports tests
         if: runner.os == 'Windows'
         continue-on-error: true
         timeout-minutes: 20
         shell: bash
         run: |
-          for f in tests/core/test_*.py; do
-            uv run pytest -q "$f" > bisect-one.log 2>&1; s=$?
-            echo "$s $f $(tail -n 1 bisect-one.log | cut -c1-120)"
+          for t in $(uv run pytest --collect-only -q tests/core/test_exports.py 2>/dev/null | grep "::"); do
+            uv run pytest -q "$t" > bisect-one.log 2>&1; s=$?
+            echo "$s $t $(tail -n 1 bisect-one.log | cut -c1-120)"
           done
 
       # Informational: shows how much of the backend the tests reach (75% when this was added).
