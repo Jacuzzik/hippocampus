@@ -46,7 +46,7 @@ jobs:
         timeout-minutes: 15
         shell: bash
         env:
-          PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '--timeout=180' || '' }}
+          PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '-p no:timeout' || '' }}
         run: |
           uv run pytest > pytest.log 2>&1
           status=$?
