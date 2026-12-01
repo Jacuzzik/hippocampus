@@ -5,11 +5,12 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFileSync, readdirSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { chromium } from "@playwright/test";
 
-const SITE = new URL("../../website/", import.meta.url).pathname;
+const SITE = fileURLToPath(new URL("../../website/", import.meta.url));
 const LIGHTHOUSE = "lighthouse@12.8.2";
 const MIN = 90;
 const TYPES = { ".html": "text/html", ".css": "text/css" };

@@ -1,6 +1,7 @@
 // The language catalogues: same phrases in each, none empty, and every phrase the components ask for exists.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { test } from "node:test";
 import { AR } from "../ui/i18n/catalog.ar.ts";
@@ -31,7 +32,7 @@ test("every language has the same phrases, none empty", () => {
 
 test("every phrase a component passes to t() or tf() has a translation", () => {
   const asked = new Set();
-  const root = new URL("../ui", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../ui", import.meta.url));
   for (const path of files(root)) {
     const text = readFileSync(path, "utf8");
     for (const m of text.matchAll(/\btf?\(\s*"((?:[^"\\]|\\.)+)"/g))
@@ -45,7 +46,7 @@ test("every phrase a component passes to t() or tf() has a translation", () => {
 });
 
 test("directional UI spacing and alignment use logical CSS properties", () => {
-  const root = new URL("../ui", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../ui", import.meta.url));
   const physical =
     /\b(?:margin|padding)-(?:left|right)\s*:|(?:^|\s)(?:left|right)\s*:|\btext-align:\s*(?:left|right)\b/m;
   const found = files(root).filter((path) =>

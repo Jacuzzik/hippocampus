@@ -3,6 +3,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 spec = importlib.util.spec_from_file_location(
     "soak", Path(__file__).resolve().parent.parent / "scripts" / "soak.py"
 )
@@ -28,6 +30,7 @@ def test_a_log_flood_fails() -> None:
     assert "logs reached" in problem
 
 
+@pytest.mark.skipif(not Path("/proc").is_dir(), reason="reads Linux /proc")
 def test_this_process_tree_is_found() -> None:
     import os
 
