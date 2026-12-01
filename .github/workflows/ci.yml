@@ -40,19 +40,15 @@ jobs:
         run: uv run ruff format --check .
 
       # Output goes to a file so a test's leftover child process cannot hold the step open.
-      # Collection is checked on its own first, so an exit before any test shows in the log.
+      # Windows gets a longer per-test limit: its process start-up is slow and pytest-timeout
+      # ends the whole run (losing the log) when a test passes 30 seconds.
       - name: Pytest
         timeout-minutes: 15
         shell: bash
         env:
-          PYTHONUNBUFFERED: "1"
-          # Windows process start-up is slow; pytest-timeout ends the whole run at 30 s and loses the log.
           PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '--timeout=180' || '' }}
         run: |
-          uv run python -c "import sys; print('python', sys.version)"
-          uv run pytest --collect-only -q > collect.log 2>&1
-          echo "collect exit $?"; tail -n 60 collect.log
-          uv run pytest -v --capture=sys -o faulthandler_timeout=20 > pytest.log 2>&1
+          uv run pytest > pytest.log 2>&1
           status=$?
           tail -n 800 pytest.log
           exit $status
