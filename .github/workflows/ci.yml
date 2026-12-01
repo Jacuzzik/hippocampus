@@ -46,6 +46,8 @@ jobs:
         shell: bash
         env:
           PYTHONUNBUFFERED: "1"
+          # Windows process start-up is slow; pytest-timeout ends the whole run at 30 s and loses the log.
+          PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '--timeout=180' || '' }}
         run: |
           uv run python -c "import sys; print('python', sys.version)"
           uv run pytest --collect-only -q > collect.log 2>&1
