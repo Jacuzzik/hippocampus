@@ -366,7 +366,9 @@ test("Ctrl+Alt+Space starts and stops dictation once per press (7.27)", async ({
   const press = () =>
     page.evaluate(() =>
       (
-        window as unknown as { __emitEvent: (name: string, payload: unknown) => void }
+        window as unknown as {
+          __emitEvent: (name: string, payload: unknown) => void;
+        }
       ).__emitEvent("dictation-toggle", {}),
     );
   await press();

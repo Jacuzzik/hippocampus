@@ -216,14 +216,17 @@
     adb: <b>{phone.adb ? "installed" : "not installed"}</b> · scrcpy:
     <b>{phone.scrcpy ? "installed" : "not installed"}</b> · agents can use every
     ready phone with adb
-    <button type="button" class="small" onclick={read}>{t("Look again")}</button>
+    <button type="button" class="small" onclick={read}>{t("Look again")}</button
+    >
   </p>
   {#if phone.error}<p class="error" role="alert">{phone.error}</p>{/if}
   {#if actionError}<p class="error" role="alert">{actionError}</p>{/if}
   {#if phone.adb && !phone.error && phone.devices.length === 0}
     <EmptyState
       title={t("No phone is connected")}
-      text={t("Plug an Android phone in by USB and turn on USB debugging in its developer options, then press Look again.")}
+      text={t(
+        "Plug an Android phone in by USB and turn on USB debugging in its developer options, then press Look again.",
+      )}
     />
   {/if}
   <ul class="devices">
@@ -246,7 +249,9 @@
           {#if shown}
             <canvas
               use:live={shown}
-              aria-label={tf("Screen of {device}", { device: device.model || device.serial })}
+              aria-label={tf("Screen of {device}", {
+                device: device.model || device.serial,
+              })}
               width="360"
               height="780"
               onpointerdown={down}
@@ -285,7 +290,9 @@
             <input
               type="text"
               maxlength="500"
-              aria-label={tf("Type on {device}", { device: device.model || device.serial })}
+              aria-label={tf("Type on {device}", {
+                device: device.model || device.serial,
+              })}
               placeholder={t("Type on the phone, then press Enter")}
               bind:value={typed[device.serial]}
             />
@@ -298,7 +305,9 @@
               class="primary"
               disabled={!phone.scrcpy || !ready || busy === device.serial}
               onclick={() => act("phone_view", device.serial)}
-              >{busy === device.serial ? t("Starting…") : t("Show here")}</button
+              >{busy === device.serial
+                ? t("Starting…")
+                : t("Show here")}</button
             >
           {/if}
           {#if !phone.mirroring.includes(device.serial)}

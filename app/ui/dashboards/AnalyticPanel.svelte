@@ -17,9 +17,21 @@
   function noteText(note: string): string {
     const patterns: [RegExp, string, string][] = [
       [/^(\d+) numbers$/, "{count} numbers", "count"],
-      [/^(\d+) of (\d+) set up here$/, "{count} of {total} set up here", "count"],
-      [/^(\d+) found in project folders or tagged project\.$/, "{count} found in project folders or tagged project.", "count"],
-      [/^(\d+) notes changed in 7 days\.$/, "{count} notes changed in 7 days.", "count"],
+      [
+        /^(\d+) of (\d+) set up here$/,
+        "{count} of {total} set up here",
+        "count",
+      ],
+      [
+        /^(\d+) found in project folders or tagged project\.$/,
+        "{count} found in project folders or tagged project.",
+        "count",
+      ],
+      [
+        /^(\d+) notes changed in 7 days\.$/,
+        "{count} notes changed in 7 days.",
+        "count",
+      ],
       [/^(\d+) links between them\.$/, "{count} links between them.", "count"],
       [/^(\d+) events read\.$/, "{count} events read.", "count"],
       [/^In the last (\d+) days\.$/, "In the last {days} days.", "days"],
@@ -34,9 +46,18 @@
       }
     }
     let match = note.match(/^Last (\d+) days · (.+) this month$/);
-    if (match) return tf("Last {days} days · {amount} this month", { days: match[1] ?? "", amount: match[2] ?? "" });
-    match = note.match(/^Commits in the last (\d+) days, from each agent's folder\.$/);
-    if (match) return tf("Commits in the last {days} days, from each agent's folder.", { days: match[1] ?? "" });
+    if (match)
+      return tf("Last {days} days · {amount} this month", {
+        days: match[1] ?? "",
+        amount: match[2] ?? "",
+      });
+    match = note.match(
+      /^Commits in the last (\d+) days, from each agent's folder\.$/,
+    );
+    if (match)
+      return tf("Commits in the last {days} days, from each agent's folder.", {
+        days: match[1] ?? "",
+      });
     match = note.match(/^Written (.+)$/);
     if (match) return tf("Written {time}", { time: match[1] ?? "" });
     return t(note);
@@ -72,7 +93,9 @@
           <span
             class="track"
             role="img"
-            aria-label={tf("{percent}% of the whole", { percent: Math.round(row.share * 100) })}
+            aria-label={tf("{percent}% of the whole", {
+              percent: Math.round(row.share * 100),
+            })}
           >
             <span style:width={`${row.share * 100}%`}></span>
           </span>
@@ -87,7 +110,10 @@
           <svg
             viewBox="0 0 100 100"
             role="img"
-            aria-label={tf("{label} {percent} percent", { label: t(ring.label), percent: Math.round(ring.percent) })}
+            aria-label={tf("{label} {percent} percent", {
+              label: t(ring.label),
+              percent: Math.round(ring.percent),
+            })}
           >
             <circle cx="50" cy="50" r={RING + 6} class="ring-track" />
             <circle
@@ -133,7 +159,9 @@
         <span
           class="cell"
           style:--v={`${Math.max(12, Math.round((value / heatMax) * 100))}%`}
-          title={tf(value === 1 ? "{count} event" : "{count} events", { count: value })}
+          title={tf(value === 1 ? "{count} event" : "{count} events", {
+            count: value,
+          })}
         ></span>
       {/each}
     </div>

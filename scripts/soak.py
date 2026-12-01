@@ -24,7 +24,8 @@ LOG_DIRS = (
 # and the logs may not pass this size (the backend log rotates at 4 MB in total).
 MAX_MB_PER_HOUR = 50.0
 MAX_LOG_MB = 50.0
-TICK = os.sysconf("SC_CLK_TCK")
+# os.sysconf is POSIX-only; the CPU ticks it gives are only used when reading /proc.
+TICK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 
 
 def _read(path: str) -> str:

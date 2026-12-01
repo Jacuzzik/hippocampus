@@ -475,8 +475,10 @@
               {#each recent.filter((folder) => folder !== saved?.general.vault) as folder (folder)}
                 <li>
                   <code>{folder}</code>
-                  <button type="button" disabled={vaultBusy} onclick={() => void openVault(folder)}
-                    >Switch</button
+                  <button
+                    type="button"
+                    disabled={vaultBusy}
+                    onclick={() => void openVault(folder)}>Switch</button
                   >
                 </li>
               {/each}
@@ -731,7 +733,9 @@
           </SettingRow>
           <SettingRow title="Spend gate per run"
             >{#snippet help()}Tokens one Claude Code run may use before it asks
-              you first. 0 turns the gate off. {range("gates.spend_run_tokens")}{/snippet}
+              you first. 0 turns the gate off. {range(
+                "gates.spend_run_tokens",
+              )}{/snippet}
             <input
               type="number"
               aria-label="Spend gate tokens per run"

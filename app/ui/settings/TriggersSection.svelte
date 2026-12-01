@@ -36,7 +36,12 @@
           method: "webhooks",
         })
       ).webhooks;
-      agents = (await invoke<{ agents: Agent[] }>("sidecar_call", { method: "agents" })).agents ?? [];
+      agents =
+        (
+          await invoke<{ agents: Agent[] }>("sidecar_call", {
+            method: "agents",
+          })
+        ).agents ?? [];
     } catch (cause) {
       error = String(cause);
     } finally {
@@ -130,9 +135,12 @@
       <ul>
         {#each webhooks as hook (hook.id)}
           <li>
-            {hook.name} <span class="muted">runs {hook.kind}{hook.agent
+            {hook.name}
+            <span class="muted"
+              >runs {hook.kind}{hook.agent
                 ? `, result to ${agents.find((a) => a.id === hook.agent)?.name ?? hook.agent}`
-                : ""}</span>
+                : ""}</span
+            >
             <Button
               variant="secondary"
               size="sm"

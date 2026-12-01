@@ -93,11 +93,16 @@ test("the GitHub dashboard loads one repository board", async ({ page }) => {
     ),
   );
   await page.goto("/");
-  await page.locator("header.topbar").getByRole("button", { name: "Dashboards", exact: true }).click();
+  await page
+    .locator("header.topbar")
+    .getByRole("button", { name: "Dashboards", exact: true })
+    .click();
   const view = page.getByRole("region", { name: "Dashboards" });
   await view.getByRole("button", { name: "GitHub", exact: true }).click();
   const board = view.getByRole("tabpanel");
-  await board.getByRole("textbox", { name: "GitHub repository" }).fill("me/hippocampus");
+  await board
+    .getByRole("textbox", { name: "GitHub repository" })
+    .fill("me/hippocampus");
   await board.getByRole("button", { name: "Load repository" }).click();
   await expect(board.getByText("Open pull requests")).toBeVisible();
   await expect(board.getByText("Add dashboards")).toBeVisible();

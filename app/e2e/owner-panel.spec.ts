@@ -53,12 +53,17 @@ test("an estimated context shows a tilde, and its source on hover", async ({
   page,
 }) => {
   await page.evaluate(() => {
-    (window as unknown as { __cliCommand: string; __contextEstimated: boolean }).__cliCommand = "claude";
-    (window as unknown as { __contextEstimated: boolean }).__contextEstimated = true;
+    (
+      window as unknown as { __cliCommand: string; __contextEstimated: boolean }
+    ).__cliCommand = "claude";
+    (window as unknown as { __contextEstimated: boolean }).__contextEstimated =
+      true;
   });
   const bar = page.getByLabel("Agents");
   await expect(bar.getByText("~42%").first()).toBeVisible({ timeout: 10000 });
-  await expect(page.getByTitle("codex screen size (estimate)").first()).toBeVisible();
+  await expect(
+    page.getByTitle("codex screen size (estimate)").first(),
+  ).toBeVisible();
 });
 
 test("the Tasks tab can create and edit an owner card", async ({ page }) => {
@@ -93,21 +98,17 @@ test("an owner card waits on the cards it depends on, and says so until they are
       board.getByRole("combobox", { name: `Status of ${title}` }),
     ).toBeVisible();
   }
-  const sendDraft = board
-    .getByRole("listitem")
-    .filter({
-      has: page.getByRole("combobox", { name: "Status of Send draft" }),
-    });
+  const sendDraft = board.getByRole("listitem").filter({
+    has: page.getByRole("combobox", { name: "Status of Send draft" }),
+  });
   await sendDraft.getByRole("checkbox", { name: "Draft outline" }).check();
   await sendDraft
     .getByRole("combobox", { name: "Status of Send draft" })
     .selectOption("doing");
   await expect(sendDraft).toContainText("waits on open cards: c1");
-  const outline = board
-    .getByRole("listitem")
-    .filter({
-      has: page.getByRole("combobox", { name: "Status of Draft outline" }),
-    });
+  const outline = board.getByRole("listitem").filter({
+    has: page.getByRole("combobox", { name: "Status of Draft outline" }),
+  });
   await outline
     .getByRole("combobox", { name: "Status of Draft outline" })
     .selectOption("done");

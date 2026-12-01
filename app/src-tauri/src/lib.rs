@@ -33,7 +33,10 @@ struct DictationKey(std::sync::Mutex<Option<tauri_plugin_global_shortcut::Shortc
 
 impl DictationKey {
     fn is(&self, shortcut: &tauri_plugin_global_shortcut::Shortcut) -> bool {
-        self.0.lock().map(|current| current.as_ref() == Some(shortcut)).unwrap_or(false)
+        self.0
+            .lock()
+            .map(|current| current.as_ref() == Some(shortcut))
+            .unwrap_or(false)
     }
 }
 
@@ -52,7 +55,7 @@ fn bind_dictation(app: &tauri::AppHandle, accel: &str) -> Result<(), String> {
         return Ok(());
     }
     app.global_shortcut()
-        .register(next.clone())
+        .register(next)
         .map_err(|error| format!("{accel} is taken by another program or the desktop: {error}"))?;
     if let Some(old) = current.take() {
         let _ = app.global_shortcut().unregister(old);
@@ -84,7 +87,9 @@ pub fn run() {
                 app.manage(DictationKey::default());
                 let plugin = tauri_plugin_global_shortcut::Builder::new()
                     .with_handler(move |app, shortcut, event| {
-                        if event.state() == ShortcutState::Pressed && app.state::<DictationKey>().is(shortcut) {
+                        if event.state() == ShortcutState::Pressed
+                            && app.state::<DictationKey>().is(shortcut)
+                        {
                             let _ = app.emit("dictation-toggle", ());
                         }
                         if shortcut == &key && event.state() == ShortcutState::Pressed {

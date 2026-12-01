@@ -75,10 +75,10 @@
 <section class="control-section" aria-labelledby="dictation-title">
   <h3 id="dictation-title">Dictation</h3>
   <p class="hint">
-    Press {view?.hotkey ?? savedDictationHotkey()}, speak, and press it again: your words are
-    typed where your cursor is. It uses a speech-to-text program on this computer, so
-    nothing is sent anywhere and no model is downloaded. The recording is
-    deleted as soon as it is turned into text.
+    Press {view?.hotkey ?? savedDictationHotkey()}, speak, and press it again:
+    your words are typed where your cursor is. It uses a speech-to-text program
+    on this computer, so nothing is sent anywhere and no model is downloaded.
+    The recording is deleted as soon as it is turned into text.
   </p>
   <form
     class="row"

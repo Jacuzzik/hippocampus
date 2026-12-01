@@ -51,7 +51,9 @@
     }
     listen("dictation-toggle", () => void toggle())
       .then((un) => (stop = un))
-      .catch((cause) => console.warn("Dictation events are not listened to", cause));
+      .catch((cause) =>
+        console.warn("Dictation events are not listened to", cause),
+      );
     // Only the shell's system-wide key toggles (dictation-toggle). A window key listener here fired a
     // second toggle for the same press, so dictation started and stopped at once.
     return () => {

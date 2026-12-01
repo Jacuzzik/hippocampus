@@ -225,7 +225,9 @@
         <span>
           {longDate(view.today, { weekday: "long" })}<br />
           {todayCount}
-          {todayCount === 1 ? tf("{count} event today", { count: todayCount }) : tf("{count} events today", { count: todayCount })}
+          {todayCount === 1
+            ? tf("{count} event today", { count: todayCount })
+            : tf("{count} events today", { count: todayCount })}
         </span>
       </div>
       <div class="next">
@@ -245,7 +247,9 @@
           </button>
         {:else}
           <p class="quiet">
-            {t("Nothing coming up. Add an event and its agent gets it at that time.")}
+            {t(
+              "Nothing coming up. Add an event and its agent gets it at that time.",
+            )}
           </p>
         {/each}
       </div>
@@ -253,7 +257,8 @@
 
     <form class="add" onsubmit={add} aria-label={t("New event")}>
       <label class="wide"
-        >{t("Event")} <input
+        >{t("Event")}
+        <input
           type="text"
           maxlength="120"
           placeholder={t("Send the weekly report to the team")}
@@ -267,7 +272,8 @@
         <Dropdown label={t("Agent")} options={agents} bind:value={agent} />
       </div>
       <label class="wide"
-        >{t("Details")} <input
+        >{t("Details")}
+        <input
           type="text"
           maxlength="1000"
           placeholder={t("Anything the agent needs to know (optional)")}
@@ -339,7 +345,11 @@
       <div class="row allday">
         <span class="gutter">{t("All day")}</span>
         {#each week as date (date)}
-      <div class="slot" role="group" aria-label={tf("All day {date}", { date })}>
+          <div
+            class="slot"
+            role="group"
+            aria-label={tf("All day {date}", { date })}
+          >
             {#each jobsOn(date) as job (job)}
               <span class="job" title={t("A scheduled job runs on this day")}
                 >{job}</span
@@ -383,7 +393,11 @@
                   style:top={`calc(${minutesOf(event.time) / 60} * var(--hour) + 2px)`}
                   style:left={`calc(${(at.lane / at.of) * 100}% + 2px)`}
                   style:width={`calc(${100 / at.of}% - 4px)`}
-                  aria-label={tf("{time} {title}, {status}", { time: event.time, title: event.title, status: t(STATUS_TEXT[statusOf(event)]) })}
+                  aria-label={tf("{time} {title}, {status}", {
+                    time: event.time,
+                    title: event.title,
+                    status: t(STATUS_TEXT[statusOf(event)]),
+                  })}
                   onclick={() => (openId = event.id)}
                 >
                   <span class="cardtop"
@@ -424,7 +438,7 @@
           >
             <span class="number">{cell.day}</span>
             {#each cell.jobs as job (job)}
-      <span class="job" title={t("A scheduled job runs on this day")}
+              <span class="job" title={t("A scheduled job runs on this day")}
                 >{job}</span
               >
             {/each}

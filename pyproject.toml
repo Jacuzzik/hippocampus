@@ -7,6 +7,7 @@ license = "MIT"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "anyio==4.15.1",
+    "cryptography==50.0.2",
     "keyring==25.7.0",
     "pyyaml==6.0.3",
     "slack-sdk==3.48.0",

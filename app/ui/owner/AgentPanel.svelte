@@ -154,7 +154,11 @@
   const queue = createTerminalQueue(() => agent.id);
 
   // Each CLI's own clear command (the same table as core/context_commands.py).
-  const CLEAR_LINE: Record<string, string> = { claude: "/clear", codex: "/new", gemini: "/clear" };
+  const CLEAR_LINE: Record<string, string> = {
+    claude: "/clear",
+    codex: "/new",
+    gemini: "/clear",
+  };
   // Clear context from the card menu: the agent first rewrites its handoff note, which its next start
   // loads (core/pins.py), and the clear waits in the queue until it has finished.
   $effect(() => {

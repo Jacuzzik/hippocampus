@@ -227,7 +227,9 @@ export async function mockSidecar(
       ).__sidecarEvent = (payload) => emit("sidecar-event", payload);
       // Tests call this to act out a shell event, such as the system-wide dictation key (dictation-toggle).
       (
-        window as unknown as { __emitEvent?: (name: string, payload: unknown) => void }
+        window as unknown as {
+          __emitEvent?: (name: string, payload: unknown) => void;
+        }
       ).__emitEvent = emit;
 
       const diff =
@@ -297,7 +299,10 @@ export async function mockSidecar(
       };
       // Each agent with its own caps (kevin has a daily cap), kept as the fake sidecar's state.
       let breakerLimits = { warn: 10000000, stop: 20000000 };
-      let agentCaps: Record<string, { five_hour: number; daily: number; weekly: number; monthly: number }> = {
+      let agentCaps: Record<
+        string,
+        { five_hour: number; daily: number; weekly: number; monthly: number }
+      > = {
         kevin: { five_hour: 0, daily: 5000, weekly: 0, monthly: 0 },
       };
       const budgetUsed = {
@@ -318,7 +323,10 @@ export async function mockSidecar(
         agents: Object.fromEntries(
           Object.entries(agentCaps).map(([name, caps]) => [
             name,
-            { caps, used: { five_hour: 0, daily: 3400, weekly: 0, monthly: 0 } },
+            {
+              caps,
+              used: { five_hour: 0, daily: 3400, weekly: 0, monthly: 0 },
+            },
           ]),
         ),
       });
@@ -471,9 +479,24 @@ export async function mockSidecar(
           botName: "",
         },
         sharedNotes: [
-          { id: "s1", note: "Plan for Q4", expires_at: 4102444800, expired: false },
-          { id: "s2", note: "Old draft", expires_at: 1767225600, expired: true },
-        ] as { id: string; note: string; expires_at: number; expired: boolean }[],
+          {
+            id: "s1",
+            note: "Plan for Q4",
+            expires_at: 4102444800,
+            expired: false,
+          },
+          {
+            id: "s2",
+            note: "Old draft",
+            expires_at: 1767225600,
+            expired: true,
+          },
+        ] as {
+          id: string;
+          note: string;
+          expires_at: number;
+          expired: boolean;
+        }[],
         answers: [] as string[],
         agentRules: [] as { label: string }[],
         agentWaiting: [] as Record<string, string>[],
@@ -633,10 +656,16 @@ export async function mockSidecar(
             shellOn = Boolean(args.params?.on);
             return shellState();
           case "telemetry":
-            return { enabled: telemetryOn, path: "/home/me/.hippocampus/telemetry.jsonl" };
+            return {
+              enabled: telemetryOn,
+              path: "/home/me/.hippocampus/telemetry.jsonl",
+            };
           case "set_telemetry":
             telemetryOn = Boolean(args.params?.on);
-            return { enabled: telemetryOn, path: "/home/me/.hippocampus/telemetry.jsonl" };
+            return {
+              enabled: telemetryOn,
+              path: "/home/me/.hippocampus/telemetry.jsonl",
+            };
           case "memory":
             return {
               notes: [
@@ -808,21 +837,31 @@ export async function mockSidecar(
           case "cards":
             return { cards: ownerCards };
           case "card_create": {
-            const card = { id: `c${ownerCards.length + 1}`, title: String(args.params?.title), body: String(args.params?.body), source: "", status: "todo", depends_on: [] };
+            const card = {
+              id: `c${ownerCards.length + 1}`,
+              title: String(args.params?.title),
+              body: String(args.params?.body),
+              source: "",
+              status: "todo",
+              depends_on: [],
+            };
             ownerCards.push(card);
             return { card };
           }
           case "card_update": {
             const card = ownerCards.find((row) => row.id === args.params?.id);
             if (!card) throw new Error("no card with that id");
-            if (args.params?.title !== undefined) card.title = String(args.params.title);
-            if (args.params?.body !== undefined) card.body = String(args.params.body);
+            if (args.params?.title !== undefined)
+              card.title = String(args.params.title);
+            if (args.params?.body !== undefined)
+              card.body = String(args.params.body);
             if (Array.isArray(args.params?.depends_on))
               card.depends_on = args.params.depends_on.map(String);
             if (args.params?.status !== undefined) {
               // Like the backend: a card moves to doing only when every card it waits on is done.
               const open = card.depends_on.filter(
-                (id) => ownerCards.find((row) => row.id === id)?.status !== "done",
+                (id) =>
+                  ownerCards.find((row) => row.id === id)?.status !== "done",
               );
               if (args.params.status === "doing" && open.length > 0)
                 throw new Error(`waits on open cards: ${open.join(", ")}`);
@@ -991,7 +1030,9 @@ export async function mockSidecar(
             const caps = args.params?.caps as (typeof agentCaps)[string];
             agentCaps = Object.values(caps).some((v) => v > 0)
               ? { ...agentCaps, [name]: caps }
-              : Object.fromEntries(Object.entries(agentCaps).filter(([k]) => k !== name));
+              : Object.fromEntries(
+                  Object.entries(agentCaps).filter(([k]) => k !== name),
+                );
             return budgetView();
           }
           case "set_budget":
@@ -1087,7 +1128,8 @@ export async function mockSidecar(
               mode: "text",
               hits: ["ideas/memory.md"],
               notice:
-                (window as unknown as { __memoryNotice?: string }).__memoryNotice ??
+                (window as unknown as { __memoryNotice?: string })
+                  .__memoryNotice ??
                 (args.params?.mode === "meaning"
                   ? "Search by meaning needs Ollama with an embedding model. Text search still works."
                   : undefined),
@@ -1108,10 +1150,15 @@ export async function mockSidecar(
           case "set_local_server": {
             const provider = String(args.params?.provider);
             const address = String(args.params?.address ?? "").trim();
-            if (address && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(address))
+            if (
+              address &&
+              !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(address)
+            )
               throw new Error("Only addresses on this computer are accepted.");
             localServers = {
-              ...Object.fromEntries(Object.entries(localServers).filter(([k]) => k !== provider)),
+              ...Object.fromEntries(
+                Object.entries(localServers).filter(([k]) => k !== provider),
+              ),
               ...(address ? { [provider]: address } : {}),
             };
             return {
@@ -1185,8 +1232,13 @@ export async function mockSidecar(
             return { ok: true };
           case "context_action": {
             // Mirrors core/context_commands.py: the CLI's own command is typed (text, then Enter); no line when none.
-            const w = window as unknown as { __cliCommand?: string; __typed?: string[] };
-            const cli = (w.__cliCommand ?? "").trim().split(/\s+/)[0]?.split("/").pop() ?? "";
+            const w = window as unknown as {
+              __cliCommand?: string;
+              __typed?: string[];
+            };
+            const cli =
+              (w.__cliCommand ?? "").trim().split(/\s+/)[0]?.split("/").pop() ??
+              "";
             const table: Record<string, Record<string, string>> = {
               claude: { compact: "/compact", clear: "/clear" },
               codex: { compact: "/compact", clear: "/new" },
@@ -1199,12 +1251,15 @@ export async function mockSidecar(
           case "terminal_context": {
             // A test sets window.__contextEstimated to act out a CLI that does not report its context.
             const estimated = Boolean(
-              (window as unknown as { __contextEstimated?: boolean }).__contextEstimated,
+              (window as unknown as { __contextEstimated?: boolean })
+                .__contextEstimated,
             );
             return {
               percent: 42,
               estimate: estimated,
-              source: estimated ? "codex screen size (estimate)" : "Claude Code",
+              source: estimated
+                ? "codex screen size (estimate)"
+                : "Claude Code",
             };
           }
           case "provider_usage": {
@@ -1375,11 +1430,18 @@ export async function mockSidecar(
               files: [{ state: "A", path: "src/new.ts" }],
             };
           case "editor_search":
-            return { rows: [{ path: "notes.md", line: 2, text: "hello world" }] };
+            return {
+              rows: [{ path: "notes.md", line: 2, text: "hello world" }],
+            };
           case "editor_replace":
             return { files: ["notes.md"], count: 1 };
           case "editor_commit":
-            return { repo: true, branch: "main", files: [], branches: ["main", "feature"] };
+            return {
+              repo: true,
+              branch: "main",
+              files: [],
+              branches: ["main", "feature"],
+            };
           case "slack_status":
           case "slack_set_tokens":
           case "slack_test":
@@ -1395,12 +1457,14 @@ export async function mockSidecar(
               s.botName = "";
             }
             if (args.method === "slack_test") {
-              if (!s.app || !s.bot) throw new Error("Save both Slack tokens first.");
+              if (!s.app || !s.bot)
+                throw new Error("Save both Slack tokens first.");
               s.team = "Acme";
               s.botName = "hippo";
             }
             if (args.method === "slack_enable") {
-              if (!s.app || !s.bot) throw new Error("Save both Slack tokens first.");
+              if (!s.app || !s.bot)
+                throw new Error("Save both Slack tokens first.");
               s.on = true;
             }
             if (args.method === "slack_disable") s.on = false;
@@ -1420,7 +1484,9 @@ export async function mockSidecar(
           case "share_list":
             return { shares: structuredClone(extras.sharedNotes) };
           case "share_revoke":
-            extras.sharedNotes = extras.sharedNotes.filter((x) => x.id !== args.params?.id);
+            extras.sharedNotes = extras.sharedNotes.filter(
+              (x) => x.id !== args.params?.id,
+            );
             return { shares: structuredClone(extras.sharedNotes) };
           case "teams_state":
           case "team_create":
@@ -2354,7 +2420,9 @@ export async function mockSidecar(
               id: `hook-${hookRows.length + 1}`,
               name: String(args.params?.name),
               kind: String(args.params?.kind),
-              ...(args.params?.agent ? { agent: String(args.params.agent) } : {}),
+              ...(args.params?.agent
+                ? { agent: String(args.params.agent) }
+                : {}),
             });
             return { webhooks: hookRows };
           case "run_webhook":

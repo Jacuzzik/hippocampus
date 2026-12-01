@@ -173,17 +173,27 @@ def _opencode(db: Path, since: date) -> dict[str, Usage]:
     if not db.is_file():
         return found
     floor = int(datetime.combine(since, datetime.min.time()).timestamp() * 1000)
+    # The JSON is read in Python, not with json_extract: SQLite before 3.38 has no JSON functions
+    # unless built with JSON1, and those builds would silently show no OpenCode usage at all.
     try:
         with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as conn:
             rows = conn.execute(
-                "select time_created, json_extract(data, '$.providerID'), "
-                "json_extract(data, '$.modelID'), json_extract(data, '$.tokens.total') "
-                "from message where time_created >= ?",
+                "select time_created, data from message where time_created >= ?",
                 (floor,),
             ).fetchall()
     except sqlite3.Error:
         return found
-    for created, provider, model, tokens in rows:
+    for created, raw in rows:
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        provider = data.get("providerID")
+        model = data.get("modelID")
+        counts = data.get("tokens")
+        tokens = counts.get("total") if isinstance(counts, dict) else None
         if model:
             _add(
                 found.setdefault(str(provider or ""), {}),

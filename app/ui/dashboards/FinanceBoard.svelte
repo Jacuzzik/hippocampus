@@ -13,9 +13,12 @@
   import AnalyticPanel from "./AnalyticPanel.svelte";
   import { breakdown, dayLabels, type Panel } from "./model.ts";
 
-  const APPLE_HELP = 'Apple lets no other app read your account. Ask Apple for a copy of your data: on privacy.apple.com choose "Request a copy of your data" and tick "Apple Media Services information". Apple emails a link within a few days; add the .zip here.';
-  const PLAY_HELP = 'Google Takeout gives you your Play subscriptions, orders and purchases. Only "Google Play Store" is ticked by the link below; it is ready in minutes. Add the .zip here.';
-  const SUBSCRIPTION_HELP = 'The ones found in your receipts and added files are filled in for you, marked "found for you"; add any others here. Cancel opens the store\'s own page, where you sign in and make the change; then mark it here.';
+  const APPLE_HELP =
+    'Apple lets no other app read your account. Ask Apple for a copy of your data: on privacy.apple.com choose "Request a copy of your data" and tick "Apple Media Services information". Apple emails a link within a few days; add the .zip here.';
+  const PLAY_HELP =
+    'Google Takeout gives you your Play subscriptions, orders and purchases. Only "Google Play Store" is ticked by the link below; it is ready in minutes. Add the .zip here.';
+  const SUBSCRIPTION_HELP =
+    'The ones found in your receipts and added files are filled in for you, marked "found for you"; add any others here. Cancel opens the store\'s own page, where you sign in and make the change; then mark it here.';
 
   type Plan = {
     name: string;
@@ -630,9 +633,11 @@
             {
               kind: "trend" as const,
               title: "Spent per month, from receipts",
-              note: tf("Last 12 months. Received: {amount}.", { amount: money(
-                report.history.reduce((n, m) => n + m.received, 0),
-              ) }),
+              note: tf("Last 12 months. Received: {amount}.", {
+                amount: money(
+                  report.history.reduce((n, m) => n + m.received, 0),
+                ),
+              }),
               labels: report.history.map((m) => m.month.slice(2)),
               values: report.history.map((m) => m.spent),
             },
@@ -666,12 +671,18 @@
       <li>
         <span class="label">{t("This month so far")}</span>
         <b>{money(report.total)}</b>
-        <span class="note">{tf("Day {day} of {days}.", { day: report.day, days: report.days_in_month })}</span>
+        <span class="note"
+          >{tf("Day {day} of {days}.", {
+            day: report.day,
+            days: report.days_in_month,
+          })}</span
+        >
       </li>
       <li>
         <span class="label">{t("Expected for the month")}</span>
         <b>{money(report.projected)}</b>
-        <span class="note">{t("Plans, plus pay-as-you-go at this month's pace.")}</span
+        <span class="note"
+          >{t("Plans, plus pay-as-you-go at this month's pace.")}</span
         >
       </li>
       <li>
@@ -706,7 +717,9 @@
       <li>
         <span class="label">{t("Pay-as-you-go")}</span>
         <b>{money(report.metered)}</b>
-        <span class="note">{t("Real tokens times your price per million.")}</span>
+        <span class="note"
+          >{t("Real tokens times your price per million.")}</span
+        >
       </li>
     </ul>
 
@@ -727,12 +740,17 @@
     {#if mail?.found}
       <div class="mailbar">
         {#if mail.connected}
-          <span class="note">{tf("Gmail {account} · {count} receipts in {emails} emails · scanned {time}", {
-            account: mail.account,
-            count: mail.messages,
-            emails: mail.read,
-            time: mail.scanned_at.slice(0, 16).replace("T", " "),
-          })}</span>
+          <span class="note"
+            >{tf(
+              "Gmail {account} · {count} receipts in {emails} emails · scanned {time}",
+              {
+                account: mail.account,
+                count: mail.messages,
+                emails: mail.read,
+                time: mail.scanned_at.slice(0, 16).replace("T", " "),
+              },
+            )}</span
+          >
           <Button
             size="sm"
             disabled={mailBusy}
@@ -765,7 +783,8 @@
             size="sm"
             variant="ghost"
             disabled={mailBusy}
-            onclick={() => mailCall("mail_disconnect")}>{t("Disconnect Gmail")}</Button
+            onclick={() => mailCall("mail_disconnect")}
+            >{t("Disconnect Gmail")}</Button
           >
         {/if}
         {#if mailNote}<span class="note" role="status">{mailNote}</span>{/if}
@@ -780,7 +799,11 @@
       </div>
     {:else}
       <div class="pane">
-        <p class="hint lead">{t("Find every subscription, purchase and sale from the places that know about them. Use one or all of these; what they find is put together below. Everything is read on this computer and nothing is changed.")}</p>
+        <p class="hint lead">
+          {t(
+            "Find every subscription, purchase and sale from the places that know about them. Use one or all of these; what they find is put together below. Everything is read on this computer and nothing is changed.",
+          )}
+        </p>
         <div class="sources">
           <form
             class="plans connect source"
@@ -803,7 +826,11 @@
                 }}>{mailBusy ? t("Scanning…") : t("Scan now")}</Button
               >
             {:else}
-              <p class="hint">{t("Apple, Google Play, Netflix, Spotify and almost every shop email a receipt for each charge, renewal and cancellation. Only real receipts count: adverts and Promotions are left out.")}</p>
+              <p class="hint">
+                {t(
+                  "Apple, Google Play, Netflix, Spotify and almost every shop email a receipt for each charge, renewal and cancellation. Only real receipts count: adverts and Promotions are left out.",
+                )}
+              </p>
               <ol class="hint steps">
                 <li>
                   Turn on 2-Step Verification, then make an app password.
@@ -817,7 +844,8 @@
                 <li>{t("Paste your Gmail address and that app password.")}</li>
               </ol>
               <label
-                >{t("Gmail address")} <input
+                >{t("Gmail address")}
+                <input
                   type="email"
                   autocomplete="off"
                   placeholder="you@gmail.com"
@@ -825,7 +853,8 @@
                 /></label
               >
               <label
-                >{t("App password")} <input
+                >{t("App password")}
+                <input
                   type="password"
                   autocomplete="off"
                   placeholder={t("16 letters")}
@@ -852,7 +881,7 @@
           </form>
           <section class="plans connect source" aria-label={t("Apple")}>
             <h4>{t("Apple (App Store, iCloud, Apple Music)")}</h4>
-              <p class="hint">{t(APPLE_HELP)}</p>
+            <p class="hint">{t(APPLE_HELP)}</p>
             <div class="row">
               <Button
                 size="sm"
@@ -897,9 +926,16 @@
               onclick={() => picker?.click()}>{t("Add Google's file")}</Button
             >
           </section>
-          <section class="plans connect source" aria-label={t("Bank statement")}>
+          <section
+            class="plans connect source"
+            aria-label={t("Bank statement")}
+          >
             <h4>{t("Bank or card statement")}</h4>
-            <p class="hint">{t("Catches what never emails a receipt. Download a few months of your statement as CSV from your bank's website or app. Anything charged every week, month or year for about the same amount is found as a subscription.")}</p>
+            <p class="hint">
+              {t(
+                "Catches what never emails a receipt. Download a few months of your statement as CSV from your bank's website or app. Anything charged every week, month or year for about the same amount is found as a subscription.",
+              )}
+            </p>
             <Button
               size="sm"
               disabled={mailBusy}
@@ -951,7 +987,9 @@
                   <Button
                     size="sm"
                     onclick={() => openLink(row.link || row.manage)}
-                    >{tf("Cancel on {store}", { store: t(STORE[row.store]) })}</Button
+                    >{tf("Cancel on {store}", {
+                      store: t(STORE[row.store]),
+                    })}</Button
                   >
                 {/if}
                 <Button size="sm" onclick={() => setStatus(row, "cancelled")}
@@ -967,12 +1005,19 @@
               </span>
             </li>
           {:else}
-            <li class="note">{t("No active subscription added or found yet.")}</li>
+            <li class="note">
+              {t("No active subscription added or found yet.")}
+            </li>
           {/each}
         </ul>
-        <form class="row" onsubmit={addSub} aria-label={t("Add a subscription")}>
+        <form
+          class="row"
+          onsubmit={addSub}
+          aria-label={t("Add a subscription")}
+        >
           <label class="wide"
-            >{t("Name")} <input
+            >{t("Name")}
+            <input
               type="text"
               maxlength="60"
               placeholder={t("iCloud+")}
@@ -992,7 +1037,8 @@
             />
           </div>
           <label
-            >{t("Price")} <input
+            >{t("Price")}
+            <input
               type="number"
               min="0"
               step="0.01"
@@ -1011,9 +1057,13 @@
               bind:value={adding.period}
             />
           </div>
-          <label>{t("Renews")} <input type="date" bind:value={adding.renews} /></label>
+          <label
+            >{t("Renews")}
+            <input type="date" bind:value={adding.renews} /></label
+          >
           <label class="wide"
-            >{t("Renew link (optional)")} <input
+            >{t("Renew link (optional)")}
+            <input
               type="url"
               placeholder="https://…"
               bind:value={adding.link}
@@ -1030,7 +1080,11 @@
     <div class="pane">
       <section class="plans wallets" aria-label={t("Wallets")}>
         <div class="head"><h4>{t("Wallets")}</h4></div>
-        <p class="hint">{t("Where your money comes in and goes out. From your receipts and statements, each wallet shows what came in and went out this month, which subscriptions it pays for and, with its balance entered, how many months those are covered. Services seen in your receipts are added for you. Balances can't be read by any app, so type them in.")}</p>
+        <p class="hint">
+          {t(
+            "Where your money comes in and goes out. From your receipts and statements, each wallet shows what came in and went out this month, which subscriptions it pays for and, with its balance entered, how many months those are covered. Services seen in your receipts are added for you. Balances can't be read by any app, so type them in.",
+          )}
+        </p>
         {#if walletError}<p class="error" role="alert">{walletError}</p>{/if}
         <ul class="sublist" aria-label={t("Your wallets")}>
           {#each report.wallets as row, i (`${i}:${row.name}`)}
@@ -1046,17 +1100,20 @@
                 >
                 {#if row.moves}
                   <span class="note"
-                    >{t("In this month")} {inCurrency(
-                      row.received_month,
-                      row.currency,
-                    )} · {t("this year")} {inCurrency(row.received_year, row.currency)} ·
-                    {t("out this month")} {inCurrency(row.spent_month, row.currency)} · {t("last")}
+                    >{t("In this month")}
+                    {inCurrency(row.received_month, row.currency)} · {t(
+                      "this year",
+                    )}
+                    {inCurrency(row.received_year, row.currency)} ·
+                    {t("out this month")}
+                    {inCurrency(row.spent_month, row.currency)} · {t("last")}
                     {row.last}</span
                   >
                 {/if}
                 {#if row.pays_for.length}
                   <span class="note"
-                    >{t("Pays for")} {row.pays_for.join(", ")} ({inCurrency(
+                    >{t("Pays for")}
+                    {row.pays_for.join(", ")} ({inCurrency(
                       row.pays_monthly,
                       row.currency,
                     )} a month){row.covers_months !== null
@@ -1077,7 +1134,9 @@
                 />
                 {#if row.open}
                   <Button size="sm" onclick={() => openLink(row.open)}
-                    >{tf("Open {service}", { service: t(KIND[row.kind]) })}</Button
+                    >{tf("Open {service}", {
+                      service: t(KIND[row.kind]),
+                    })}</Button
                   >
                 {/if}
                 <Button
@@ -1095,7 +1154,8 @@
         </ul>
         <form class="row" onsubmit={addWallet} aria-label={t("Add a wallet")}>
           <label class="wide"
-            >{t("Wallet name")} <input
+            >{t("Wallet name")}
+            <input
               type="text"
               maxlength="60"
               placeholder={t("PayPal business")}
@@ -1114,7 +1174,8 @@
             />
           </div>
           <label
-            >{t("Balance")} <input
+            >{t("Balance")}
+            <input
               type="number"
               min="0"
               step="0.01"
@@ -1130,7 +1191,8 @@
             />
           </div>
           <label class="wide"
-            >{t("Wallet link (optional)")} <input
+            >{t("Wallet link (optional)")}
+            <input
               type="url"
               placeholder="https://…"
               bind:value={wallet.link}
@@ -1144,7 +1206,11 @@
     </div>
   {:else}
     <div class="pane">
-      <form class="plans" onsubmit={save} aria-label={t("Your plans and prices")}>
+      <form
+        class="plans"
+        onsubmit={save}
+        aria-label={t("Your plans and prices")}
+      >
         <div class="head">
           <h4>{t("Your plans and prices")}</h4>
           <div class="currency">
@@ -1156,7 +1222,11 @@
             />
           </div>
         </div>
-        <p class="hint">{t("Add each thing you pay for: a subscription's monthly price, and for a pay-as-you-go key, its price per million tokens and the tool whose tokens it pays for. AI plans found in your receipts are listed below; they already count on the Overview.")}</p>
+        <p class="hint">
+          {t(
+            "Add each thing you pay for: a subscription's monthly price, and for a pay-as-you-go key, its price per million tokens and the tool whose tokens it pays for. AI plans found in your receipts are listed below; they already count on the Overview.",
+          )}
+        </p>
         {#if report.rows.some((r) => r.auto)}
           <ul class="sublist" aria-label={t("Plans found for you")}>
             {#each report.rows.filter((r) => r.auto) as row (row.name)}
@@ -1173,7 +1243,9 @@
                   ></span
                 >
                 <span class="buttons">
-                  <Button size="sm" onclick={() => keepPlan(row)}>{t("Keep")}</Button>
+                  <Button size="sm" onclick={() => keepPlan(row)}
+                    >{t("Keep")}</Button
+                  >
                   <Button
                     size="sm"
                     variant="ghost"
@@ -1188,7 +1260,8 @@
         {#each draft as plan, i (i)}
           <div class="row">
             <label class="wide"
-              >{t("Name")} <input
+              >{t("Name")}
+              <input
                 type="text"
                 maxlength="60"
                 placeholder={t("Claude Max")}
@@ -1204,7 +1277,8 @@
               />
             </div>
             <label
-              >{t("Monthly price")} <input
+              >{t("Monthly price")}
+              <input
                 type="number"
                 min="0"
                 step="0.01"
@@ -1213,7 +1287,8 @@
               /></label
             >
             <label
-              >{t("Per million tokens")} <input
+              >{t("Per million tokens")}
+              <input
                 type="number"
                 min="0"
                 step="0.01"
@@ -1224,7 +1299,9 @@
             <Button
               size="sm"
               variant="ghost"
-              aria-label={tf("Remove plan {name}", { name: plan.name || i + 1 })}
+              aria-label={tf("Remove plan {name}", {
+                name: plan.name || i + 1,
+              })}
               onclick={() => (draft = draft.filter((_, j) => j !== i))}
               >{t("Remove")}</Button
             >
@@ -1269,7 +1346,8 @@
               <Button
                 size="sm"
                 variant="primary"
-                onclick={() => openLink(row.resubscribe)}>{t("Resubscribe")}</Button
+                onclick={() => openLink(row.resubscribe)}
+                >{t("Resubscribe")}</Button
               >
             {/if}
             <Button size="sm" onclick={() => setStatus(row, "active")}

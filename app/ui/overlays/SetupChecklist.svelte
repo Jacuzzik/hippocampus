@@ -36,12 +36,20 @@
   // Set only by Back; null means "the first step without an answer".
   let at = $state<number | null>(null);
 
-  type Step = { id: string; title: string; optional: boolean; state: "ok" | "warn" | "bad" | "unknown"; found: string; fix: string };
+  type Step = {
+    id: string;
+    title: string;
+    optional: boolean;
+    state: "ok" | "warn" | "bad" | "unknown";
+    found: string;
+    fix: string;
+  };
   const steps = $derived<Step[]>(
     checks
       ? (() => {
           const all: Check[] = checks ?? [];
-          const rows = (name: (n: string) => boolean) => all.filter((c) => name(c.name));
+          const rows = (name: (n: string) => boolean) =>
+            all.filter((c) => name(c.name));
           const vault = rows((n) => n === "Vault");
           const programs = rows((n) => n.endsWith(" program"));
           const agentOk = programs.some((c) => c.state === "ok");
@@ -52,14 +60,21 @@
               optional: false,
               state: vault[0]?.state ?? "bad",
               found: vault[0]?.found ?? "No vault folder is set.",
-              fix: vault[0]?.fix ?? "Settings > General: choose your notes folder.",
+              fix:
+                vault[0]?.fix ??
+                "Settings > General: choose your notes folder.",
             },
             {
               id: "provider",
               title: "An AI provider or key",
               optional: false,
               state: savedKeys > 0 || agentOk ? "ok" : "warn",
-              found: savedKeys > 0 ? `${savedKeys} key${savedKeys === 1 ? "" : "s"} saved.` : agentOk ? "An agent program is ready to use." : "No key is saved yet.",
+              found:
+                savedKeys > 0
+                  ? `${savedKeys} key${savedKeys === 1 ? "" : "s"} saved.`
+                  : agentOk
+                    ? "An agent program is ready to use."
+                    : "No key is saved yet.",
               fix: "Settings > Keys: add an API key, or log in to an agent program below.",
             },
             {
@@ -67,15 +82,21 @@
               title: "An agent program",
               optional: false,
               state: agentOk ? "ok" : "warn",
-              found: agentOk ? "At least one agent program is ready." : "No agent program is ready yet.",
-              fix: programs.find((c) => c.fix)?.fix ?? "Install and log in to one agent program.",
+              found: agentOk
+                ? "At least one agent program is ready."
+                : "No agent program is ready yet.",
+              fix:
+                programs.find((c) => c.fix)?.fix ??
+                "Install and log in to one agent program.",
             },
             {
               id: "dictation",
               title: "Dictation (optional)",
               optional: true,
               state: dictationReady ? "ok" : "unknown",
-              found: dictationReady ? "Ready to turn speech into text." : "Not set up.",
+              found: dictationReady
+                ? "Ready to turn speech into text."
+                : "Not set up.",
               fix: "Settings > Dictation: set up a speech-to-text program when you want to talk instead of type.",
             },
             {
@@ -83,7 +104,8 @@
               title: "Slack (optional)",
               optional: true,
               state: "unknown",
-              found: "Connect a Slack app when you want the team to reach agents from Slack.",
+              found:
+                "Connect a Slack app when you want the team to reach agents from Slack.",
               fix: "Settings > Slack.",
             },
           ] satisfies Step[];
@@ -91,7 +113,12 @@
       : [],
   );
   // The step on screen: the first one without an answer, unless the user went Back.
-  const firstOpen = $derived(Math.max(0, steps.findIndex((s) => !answers[s.id])));
+  const firstOpen = $derived(
+    Math.max(
+      0,
+      steps.findIndex((s) => !answers[s.id]),
+    ),
+  );
   const current = $derived(at ?? firstOpen);
   const active = $derived<Step | undefined>(steps[current]);
 
@@ -115,9 +142,14 @@
       checks = (
         await invoke<{ checks: Check[] }>("sidecar_call", { method: "doctor" })
       ).checks;
-      const keys = await invoke<{ keys: { saved: boolean }[] }>("sidecar_call", { method: "keys" });
+      const keys = await invoke<{ keys: { saved: boolean }[] }>(
+        "sidecar_call",
+        { method: "keys" },
+      );
       savedKeys = keys.keys.filter((k) => k.saved).length;
-      const dictation = await invoke<{ ready: boolean }>("sidecar_call", { method: "dictation_state" });
+      const dictation = await invoke<{ ready: boolean }>("sidecar_call", {
+        method: "dictation_state",
+      });
       dictationReady = dictation.ready;
     } catch (cause) {
       error = String(cause);
@@ -140,50 +172,72 @@
           <button
             type="button"
             aria-current={i === current ? "step" : undefined}
-            onclick={() => (at = i)}>{step.title}{answers[step.id] ? ` · ${answers[step.id]}` : ""}</button
+            onclick={() => (at = i)}
+            >{step.title}{answers[step.id]
+              ? ` · ${answers[step.id]}`
+              : ""}</button
           >
         </li>
       {/each}
     </ol>
     {#if active}
       {@const step = active}
-      <section class="wizard" aria-label={`Step ${current + 1} of ${steps.length}`}>
+      <section
+        class="wizard"
+        aria-label={`Step ${current + 1} of ${steps.length}`}
+      >
         <h3>{step.title}</h3>
         <p>
-          <span class={step.state} aria-hidden="true">{step.state === "unknown" ? "–" : MARK[step.state]}</span>
-          <span class="sr">{step.state === "unknown" ? "Optional" : SAID[step.state]}.</span>
+          <span class={step.state} aria-hidden="true"
+            >{step.state === "unknown" ? "–" : MARK[step.state]}</span
+          >
+          <span class="sr"
+            >{step.state === "unknown" ? "Optional" : SAID[step.state]}.</span
+          >
           {step.found}
         </p>
         {#if step.state !== "ok"}<p class="fix">{step.fix}</p>{/if}
         <div class="nav">
-          <button type="button" disabled={current === 0} onclick={back}>Back</button>
-          <button type="button" onclick={() => answer(step, "skipped")}>Skip</button>
-          <button type="button" onclick={() => answer(step, "done")}>Next</button>
+          <button type="button" disabled={current === 0} onclick={back}
+            >Back</button
+          >
+          <button type="button" onclick={() => answer(step, "skipped")}
+            >Skip</button
+          >
+          <button type="button" onclick={() => answer(step, "done")}
+            >Next</button
+          >
         </div>
       </section>
     {:else}
       <p class="muted">Every step is answered. Check again any time.</p>
     {/if}
-    <p><button type="button" class="link" onclick={() => (showAll = !showAll)} aria-expanded={showAll}
-      >{showAll ? "Hide all checks" : "Show all checks"}</button
-    ></p>
+    <p>
+      <button
+        type="button"
+        class="link"
+        onclick={() => (showAll = !showAll)}
+        aria-expanded={showAll}
+        >{showAll ? "Hide all checks" : "Show all checks"}</button
+      >
+    </p>
     {#if showAll}
-    <p class="muted">{ready} of {checks.length} ready.</p>
-    <ul aria-label="Setup checks">
-      {#each checks as check (check.name)}
-        <li class={check.state}>
-          <span class="mark" aria-hidden="true">{MARK[check.state]}</span>
-          <span class="what">
-            <strong>{check.name}</strong>
-            <span class="sr">{SAID[check.state]}.</span>
-            {check.found}
-            {#if check.state !== "ok" && check.fix}
-              <span class="fix">{check.fix}</span>
-            {/if}
-          </span>
-        </li>
-      {/each}
-    </ul>
+      <p class="muted">{ready} of {checks.length} ready.</p>
+      <ul aria-label="Setup checks">
+        {#each checks as check (check.name)}
+          <li class={check.state}>
+            <span class="mark" aria-hidden="true">{MARK[check.state]}</span>
+            <span class="what">
+              <strong>{check.name}</strong>
+              <span class="sr">{SAID[check.state]}.</span>
+              {check.found}
+              {#if check.state !== "ok" && check.fix}
+                <span class="fix">{check.fix}</span>
+              {/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
     {/if}
   {/if}
   {#if error}<p role="alert" class="error">{error}</p>{/if}

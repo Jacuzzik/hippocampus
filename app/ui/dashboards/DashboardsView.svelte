@@ -646,7 +646,9 @@
       onclick={onsettings}
       >{prefs.dashboardsLocked ? t("Locked") : t("Unlocked")}</button
     >
-    <span class="read" role="status">{readAt ? tf("Read at {time}", { time: readAt }) : ""}</span>
+    <span class="read" role="status"
+      >{readAt ? tf("Read at {time}", { time: readAt }) : ""}</span
+    >
     <button
       type="button"
       onclick={() => {
@@ -675,7 +677,10 @@
       </button>
       {#each items as item, i (item.id)}
         {#if item.id.startsWith("app:") && !items[i - 1]?.id.startsWith("app:")}
-          <span class="divider" role="separator" aria-label={t("Connected apps")}
+          <span
+            class="divider"
+            role="separator"
+            aria-label={t("Connected apps")}
           ></span>
         {/if}
         {#if item.id.startsWith("app:")}
@@ -736,7 +741,8 @@
           }}
         >
           <label
-            >{t("Repository")} <input
+            >{t("Repository")}
+            <input
               aria-label={t("GitHub repository")}
               placeholder="owner/name"
               bind:value={repoDraft}
@@ -763,9 +769,13 @@
         <!-- The empty board says what to do in the middle of the space it will fill. -->
         <div class="empty" role="status">
           <p>
-            {t("No app is connected yet. Connect one in Settings, Dashboards, and its numbers show here, every app on one board.")}
+            {t(
+              "No app is connected yet. Connect one in Settings, Dashboards, and its numbers show here, every app on one board.",
+            )}
           </p>
-          <Button variant="primary" onclick={onsettings}>{t("Open Settings")}</Button>
+          <Button variant="primary" onclick={onsettings}
+            >{t("Open Settings")}</Button
+          >
         </div>
       {:else if error}
         <ErrorRow message={error} onretry={() => void load()} />
@@ -792,12 +802,14 @@
                   <span
                     class="bar"
                     role="img"
-                    aria-label={tf("{percent}% of the whole", { percent: Math.round(tile.share * 100) })}
-                    ><span style:width={`${tile.share * 100}%`}></span></span
+                    aria-label={tf("{percent}% of the whole", {
+                      percent: Math.round(tile.share * 100),
+                    })}><span style:width={`${tile.share * 100}%`}></span></span
                   >
                 {/if}
               </div>
-              {#if tile.note}<span class="note">{tileNote(tile.note)}</span>{/if}
+              {#if tile.note}<span class="note">{tileNote(tile.note)}</span
+                >{/if}
             </li>
           {/each}
         </ul>
