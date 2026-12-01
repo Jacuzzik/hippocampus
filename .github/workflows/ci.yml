@@ -70,16 +70,29 @@ jobs:
         continue-on-error: true
         shell: bash
         run: uv run pytest tests/test_repo_files.py tests/test_soak.py tests/test_startup_budget.py > bisect-root.log 2>&1; s=$?; tail -n 40 bisect-root.log; echo "exit $s"
-      - name: Bisect exports tests
+      - name: Bisect zipped
         if: runner.os == 'Windows'
         continue-on-error: true
-        timeout-minutes: 20
         shell: bash
-        run: |
-          for t in $(uv run pytest --collect-only -q tests/core/test_exports.py 2>/dev/null | grep "::"); do
-            uv run pytest -q "$t" > bisect-one.log 2>&1; s=$?
-            echo "$s $t $(tail -n 1 bisect-one.log | cut -c1-120)"
-          done
+        run: uv run pytest -q "tests/core/test_exports.py::test_the_notes_are_zipped_and_the_vault_is_left_as_it_was" > bisect-zipped.log 2>&1; s=$?; tail -n 3 bisect-zipped.log; echo "exit $s"
+
+      - name: Bisect no-vault
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: uv run pytest -q "tests/core/test_exports.py::test_exporting_with_no_vault_or_no_notes_says_why" > bisect-no-vault.log 2>&1; s=$?; tail -n 3 bisect-no-vault.log; echo "exit $s"
+
+      - name: Bisect graph
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: uv run pytest -q "tests/core/test_exports.py::test_the_graph_picture_is_saved_through_the_call" > bisect-graph.log 2>&1; s=$?; tail -n 3 bisect-graph.log; echo "exit $s"
+
+      - name: Bisect text
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: uv run pytest -q "tests/core/test_exports.py::test_a_text_is_saved_under_a_dated_name_in_the_exports_folder" > bisect-text.log 2>&1; s=$?; tail -n 3 bisect-text.log; echo "exit $s"
 
       # Informational: shows how much of the backend the tests reach (75% when this was added).
       # New code should be covered by its own tests; the number is a guide, not a gate.
