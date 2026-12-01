@@ -39,9 +39,16 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
 
+      # Output goes to a file so a test's leftover child process cannot hold the step open
+      # (a Windows run sat in pytest for hours); the tail is printed when pytest ends.
       - name: Pytest
         timeout-minutes: 15
-        run: uv run pytest
+        shell: bash
+        run: |
+          uv run pytest > pytest.log 2>&1
+          status=$?
+          tail -n 800 pytest.log
+          exit $status
 
       # Informational: shows how much of the backend the tests reach (75% when this was added).
       # New code should be covered by its own tests; the number is a guide, not a gate.
