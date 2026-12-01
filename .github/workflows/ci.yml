@@ -44,8 +44,11 @@ jobs:
       - name: Pytest
         timeout-minutes: 15
         shell: bash
+        env:
+          # A test timeout ends the process at once; unbuffered output and -s keep its dump in the log.
+          PYTHONUNBUFFERED: "1"
         run: |
-          uv run pytest > pytest.log 2>&1
+          uv run pytest -s > pytest.log 2>&1
           status=$?
           tail -n 800 pytest.log
           exit $status
