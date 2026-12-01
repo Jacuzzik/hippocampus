@@ -40,59 +40,14 @@ jobs:
         run: uv run ruff format --check .
 
       # Output goes to a file so a test's leftover child process cannot hold the step open.
-      # Windows gets a longer per-test limit: its process start-up is slow and pytest-timeout
-      # ends the whole run (losing the log) when a test passes 30 seconds.
       - name: Pytest
         timeout-minutes: 15
-        continue-on-error: ${{ runner.os == 'Windows' }}
         shell: bash
-        env:
-          PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '-p no:timeout' || '' }}
         run: |
           uv run pytest > pytest.log 2>&1
           status=$?
           tail -n 800 pytest.log
           exit $status
-
-      # TEMPORARY Windows bisect: split the suite to find the part that ends the step with no output.
-      - name: Bisect ai
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest tests/ai > bisect-ai.log 2>&1; s=$?; tail -n 40 bisect-ai.log; echo "exit $s"
-      - name: Bisect tools
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest tests/tools > bisect-tools.log 2>&1; s=$?; tail -n 40 bisect-tools.log; echo "exit $s"
-      - name: Bisect root
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest tests/test_repo_files.py tests/test_soak.py tests/test_startup_budget.py > bisect-root.log 2>&1; s=$?; tail -n 40 bisect-root.log; echo "exit $s"
-      - name: Bisect zipped
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest -q "tests/core/test_exports.py::test_the_notes_are_zipped_and_the_vault_is_left_as_it_was" > bisect-zipped.log 2>&1; s=$?; tail -n 3 bisect-zipped.log; echo "exit $s"
-
-      - name: Bisect no-vault
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest -q "tests/core/test_exports.py::test_exporting_with_no_vault_or_no_notes_says_why" > bisect-no-vault.log 2>&1; s=$?; tail -n 3 bisect-no-vault.log; echo "exit $s"
-
-      - name: Bisect graph
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest -q "tests/core/test_exports.py::test_the_graph_picture_is_saved_through_the_call" > bisect-graph.log 2>&1; s=$?; tail -n 3 bisect-graph.log; echo "exit $s"
-
-      - name: Bisect text
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        shell: bash
-        run: uv run pytest -q "tests/core/test_exports.py::test_a_text_is_saved_under_a_dated_name_in_the_exports_folder" > bisect-text.log 2>&1; s=$?; tail -n 3 bisect-text.log; echo "exit $s"
 
       # Informational: shows how much of the backend the tests reach (75% when this was added).
       # New code should be covered by its own tests; the number is a guide, not a gate.
