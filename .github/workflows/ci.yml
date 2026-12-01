@@ -39,15 +39,17 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
 
-      # Output goes to a file so a test's leftover child process cannot hold the step open
-      # (a Windows run sat in pytest for hours); the tail is printed when pytest ends.
+      # Output goes to a file so a test's leftover child process cannot hold the step open.
+      # Collection is checked on its own first, so an exit before any test shows in the log.
       - name: Pytest
         timeout-minutes: 15
         shell: bash
         env:
-          # A test timeout ends the process at once; unbuffered output and -s keep its dump in the log.
           PYTHONUNBUFFERED: "1"
         run: |
+          uv run python -c "import sys; print('python', sys.version)"
+          uv run pytest --collect-only -q > collect.log 2>&1
+          echo "collect exit $?"; tail -n 60 collect.log
           uv run pytest -v --capture=sys -o faulthandler_timeout=20 > pytest.log 2>&1
           status=$?
           tail -n 800 pytest.log
