@@ -41,9 +41,10 @@ jobs:
       - name: Ruff format
         run: uv run ruff format --check .
 
-      # -v names each test as it starts, so a hang shows which test it is in the log.
+      # If the run is still going after 1000 s, faulthandler prints every thread's stack and exits,
+      # so a hang shows where it is stuck in the log. Normal runs take a few minutes.
       - name: Pytest
-        run: uv run pytest -v
+        run: uv run python -c "import faulthandler, sys, pytest; faulthandler.dump_traceback_later(1000, exit=True); sys.exit(pytest.main(['-v']))"
 
       # Informational: shows how much of the backend the tests reach (75% when this was added).
       # New code should be covered by its own tests; the number is a guide, not a gate.
