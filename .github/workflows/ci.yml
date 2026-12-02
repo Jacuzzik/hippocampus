@@ -44,30 +44,17 @@ jobs:
 
       # Output goes to a file so a test's leftover child process cannot hold the step open.
       - name: Pytest
-        timeout-minutes: 10
+        timeout-minutes: 12
         shell: bash
         env:
           # Unbuffered output and faulthandler so the last test before an abrupt exit is in the file.
           PYTHONUNBUFFERED: "1"
           PYTHONFAULTHANDLER: "1"
         run: |
-          # bash runs with -e on Windows: a failing command must not end the step before the log is printed.
+          # bash runs with -e on Windows: without this, a failing pytest ends the step before the tail below.
           set +e
-          # Run in the background and stop it after 8 minutes, so a hang still leaves a log to read.
-          uv run pytest -p no:cacheprovider -x -v --full-trace -o faulthandler_timeout=120 > pytest.log 2>&1 &
-          pid=$!
-          for _ in $(seq 1 48); do
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 10
-          done
-          if kill -0 "$pid" 2>/dev/null; then
-            echo "HUNG: pytest still running after 8 minutes; stopping it"
-            taskkill //F //T //PID "$pid" >/dev/null 2>&1 || kill -9 "$pid"
-            status=124
-          else
-            wait "$pid"
-            status=$?
-          fi
+          uv run pytest -p no:cacheprovider -v -rfE --tb=short -o faulthandler_timeout=120 > pytest.log 2>&1
+          status=$?
           echo "pytest exit status: $status"
           tail -n 300 pytest.log
           exit $status
