@@ -44,7 +44,7 @@ jobs:
 
       # Output goes to a file so a test's leftover child process cannot hold the step open.
       - name: Pytest
-        timeout-minutes: 15
+        timeout-minutes: 10
         shell: bash
         env:
           # Unbuffered output and faulthandler so the last test before an abrupt exit is in the file.
@@ -58,6 +58,15 @@ jobs:
           echo "pytest exit status: $status"
           tail -n 300 pytest.log
           exit $status
+
+      # Temporary (issue #3): keep the Windows pytest log even when the step fails or times out.
+      - name: Keep the pytest log
+        if: always() && matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-log-windows
+          path: pytest.log
+          if-no-files-found: ignore
 
       # Informational: shows how much of the backend the tests reach (75% when this was added).
       # New code should be covered by its own tests; the number is a guide, not a gate.
