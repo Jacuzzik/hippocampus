@@ -50,6 +50,9 @@ jobs:
           # Unbuffered output and faulthandler so the last test before an abrupt exit is in the file.
           PYTHONUNBUFFERED: "1"
           PYTHONFAULTHANDLER: "1"
+          # pytest-timeout on Windows ends the whole process with exit 1 when one test runs past 30 s,
+          # which leaves no output. Off on Windows, as in 21eb440.
+          PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '-p no:timeout' || '' }}
         run: |
           # bash runs with -e on Windows: without this, a failing pytest ends the step before the tail below.
           set +e
