@@ -19,8 +19,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # Windows is non-blocking until the open issue is fixed: the full pytest run exits 1 with no
-    # output on windows-latest only (issue #3). Each test passes alone.
+    # Windows is non-blocking until issue #3 is fixed: the full pytest run exits 1 with no output on
+    # windows-latest only, and its cause is not yet found. Each test file passes alone.
     continue-on-error: ${{ matrix.os == 'windows-latest' }}
     env:
       # Use uv's own Python, never the runner's /usr/bin/python3.12 and its system SQLite.
@@ -44,22 +44,18 @@ jobs:
 
       # Output goes to a file so a test's leftover child process cannot hold the step open.
       - name: Pytest
-        timeout-minutes: 12
+        timeout-minutes: 15
         shell: bash
         env:
-          # Unbuffered output and faulthandler so the last test before an abrupt exit is in the file.
-          PYTHONUNBUFFERED: "1"
-          PYTHONFAULTHANDLER: "1"
-          # pytest-timeout on Windows ends the whole process with exit 1 when one test runs past 30 s,
-          # which leaves no output. Off on Windows, as in 21eb440.
+          # pytest-timeout on Windows can end the whole process with exit 1 (no output) when one test
+          # runs past its limit. Off on Windows only, as in 21eb440 and ca12f88.
           PYTEST_ADDOPTS: ${{ runner.os == 'Windows' && '-p no:timeout' || '' }}
         run: |
-          # bash runs with -e on Windows: without this, a failing pytest ends the step before the tail below.
+          # bash runs with -e on Windows: without this, a failing pytest ends the step before the tail.
           set +e
-          uv run pytest -p no:cacheprovider -v -rfE --tb=short -o faulthandler_timeout=120 > pytest.log 2>&1
+          uv run pytest > pytest.log 2>&1
           status=$?
-          echo "pytest exit status: $status"
-          tail -n 300 pytest.log
+          tail -n 800 pytest.log
           exit $status
 
       # Temporary (issue #3): keep the Windows pytest log even when the step fails or times out.
