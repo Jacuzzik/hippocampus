@@ -51,6 +51,8 @@ jobs:
           PYTHONUNBUFFERED: "1"
           PYTHONFAULTHANDLER: "1"
         run: |
+          # bash runs with -e on Windows: a failing command must not end the step before the log is printed.
+          set +e
           uv run pytest -p no:cacheprovider -x -v --full-trace -o faulthandler_timeout=240 > pytest.log 2>&1
           status=$?
           echo "pytest exit status: $status"
