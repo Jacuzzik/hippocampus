@@ -53,8 +53,21 @@ jobs:
         run: |
           # bash runs with -e on Windows: a failing command must not end the step before the log is printed.
           set +e
-          uv run pytest -p no:cacheprovider -x -v --full-trace -o faulthandler_timeout=240 > pytest.log 2>&1
-          status=$?
+          # Run in the background and stop it after 8 minutes, so a hang still leaves a log to read.
+          uv run pytest -p no:cacheprovider -x -v --full-trace -o faulthandler_timeout=120 > pytest.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 48); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 10
+          done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "HUNG: pytest still running after 8 minutes; stopping it"
+            taskkill //F //T //PID "$pid" >/dev/null 2>&1 || kill -9 "$pid"
+            status=124
+          else
+            wait "$pid"
+            status=$?
+          fi
           echo "pytest exit status: $status"
           tail -n 300 pytest.log
           exit $status
