@@ -1,42 +1,83 @@
-# Security review: accounts and the website
+# Security review (plan item 14.13), 2026-12-05
 
-Written before any account code exists, so the design is checked first. Nothing here is built yet.
-The app works fully without an account and must keep doing so (plan item 14.08).
+Scope: `core/`, `ai/`, `tools/`, `app/` (Svelte and Tauri), `supabase/`, `website/` share and account pages.
+Method: reading the code, a pattern search of the git history for keys, `pip-audit`, `npm audit`, tests.
+Not done: no live Supabase project, Slack workspace or phone was used; the sandbox fix was checked on its
+command line only (bubblewrap cannot start where the review ran); `cargo audit` is not installed here, so
+Rust crates were not checked. This is one reviewer's pass, not a second-person sign-off.
 
-## What is in place today
+## High: fixed in this review
 
-| Area | State | Check |
-|---|---|---|
-| Agent shell | Off by default; on, it runs inside bubblewrap | `tests/core/test_sandbox.py`, `test_agent_shell.py` |
-| Messages between agents | Sender is taken from the folder, not the message | `tests/core/test_inbox.py` |
-| API keys | System keychain only; masked in logs | `tests/core/test_app_log.py` |
-| Settings and data files | Written to a temporary file, then renamed | `tests/core/test_settings_transfer.py` |
-| Outside calls | Every program and web call has a time limit | `tests/core/test_time_limits.py` |
-| Dependencies | Scanned in CI (Python, Node, Rust), report only | `.github/workflows/ci.yml`, job `audit` |
-| Website | Static pages, no scripts, no cookies, not deployed | `website/` |
+Each has a test in `tests/core/test_security_review.py` that fails on the old code.
 
-## What an account would add, and what could go wrong
+| # | Finding | Where | Fix made |
+|---|---|---|---|
+| H1 | "Approve for this folder" on a shell command could cover a second command: `npm test & rm -rf x`, `<(...)` and a carriage return were not seen as chaining. | `core/approvals.py:111` | Any `&`, `\|`, `<(` or `\r` now asks again. |
+| H2 | An agent could run code outside its sandbox: it writes a hook or `core.fsmonitor` into its own repository, then the app runs git there (the commit queue does this by itself). | `core/commit_queue.py:30`, `core/code_editor.py:166`, `core/session_agents.py:395`, `core/worktrees.py:23`, `core/github_repos.py:71` | New `core/safe_git.py`: hooks, fsmonitor and signing off; a repository whose own config sets a filter is refused. |
+| H3 | The sandbox left the desktop session's sockets reachable. Through the message bus an agent could read the keychain (all API keys and tokens) or start a program outside the sandbox. | `core/sandbox.py:104` | `/run/user/<uid>` is now empty inside the sandbox. |
+| H4 | Stop (kill switch) or a timeout left the chat's Claude program running, still able to edit and delete notes. | `ai/providers/claude_cli.py:105` | The program is killed. |
 
-| Risk | Who gains | Rule that prevents it |
-|---|---|---|
-| A stolen sign-in token is used from another computer | Thief reads synced settings | Token lives in the system keychain only; short life; sign-out deletes it and tells the server |
-| The sign-in page is copied (phishing) | Thief gets the account | No passwords at all: email link or GitHub/Google sign-in through a hosted provider |
-| The sign-in link is opened by the wrong app | Thief completes sign-in | Use the provider's device or PKCE flow with a one-time code checked by the app |
-| Sync uploads something private | Notes or keys leave the computer | Sync is opt-in and covers settings, agent definitions and briefings only. Notes, keys and the vault path are never synced; a test must prove the upload contains none |
-| Many sign-in tries against one address | Lockout or account takeover | Rate limits at the provider; no account existence hints in error text |
-| The app stops working when the server is down | Everyone loses access | Every account call has a time limit and a fallback; the app starts and runs offline |
-| Usage data is sent without a yes | Loss of trust | Telemetry off by default; one consent screen in plain words; the yes is stored and can be taken back |
+Behaviour changes to know about:
 
-## Decisions the owner must make before any of this is built
+- Git hooks no longer run for commits made from inside the app (commit queue and code editor).
+- A repository that uses `git lfs install --local` (or any repository-level filter) is now refused by these screens.
+- Sandboxed agents can no longer use the keychain, notifications, the clipboard or the SSH agent.
 
-1. Which hosted sign-in provider (the plan suggests one with GitHub, Google and email link).
-2. The domain for the website and the sign-in pages.
-3. Whether sync is wanted at all in the first release.
+Left open in H2: git submodules' own configs are not checked.
 
-## Before launch (none done yet)
+## High: not fixed (need a design decision)
 
-- [ ] Threat model above reviewed by a second person.
-- [ ] Tests: sign-in happy path, expired token, offline start, sign-out wipes the token, sync upload contains no note text and no key.
-- [ ] Rate limits confirmed at the provider.
-- [ ] Privacy page and SECURITY.md name the provider and what it stores.
-- [ ] A staging environment exists and the tests run against it.
+| # | Finding | Where | Suggested fix |
+|---|---|---|---|
+| H5 | The main chat on Claude Code edits, moves, deletes and exports notes with **no confirm card**, and the tool server does not check the kill switch. Breaks AGENTS.md rules 2 and 4 and the Write and Act tiers. Text in a note could steer it. | `ai/providers/claude_cli.py:71`, `tools/vault_mcp.py:78` | Have the tool server send write and act calls to the same approvals folder the agent hook uses (`core/approvals.py`) and wait; deny on stop. |
+| H6 | The sandbox keeps the whole home folder writable. An agent can add to `~/.bashrc`, `~/.profile`, `~/.config/autostart`, `~/.config/systemd/user` or `~/.gitconfig`, which later runs outside the sandbox. | `core/sandbox.py:54` | Make the home folder read-only and list what is writable, or at least bind those paths read-only. Test each agent program afterwards. |
+| H7 | Slack: anyone who can message or mention the bot sends a "request" to an agent. There is no list of allowed people or channels. With an agent on full autonomy this is remote command execution by any workspace member. | `core/slack_socket.py:156` | Require a list of allowed Slack user ids; ignore everyone else; show it on the Slack card. |
+
+## Medium
+
+| # | Finding | Where | Suggested fix |
+|---|---|---|---|
+| M1 | Wrong-password limit on share links can be beaten by many calls at once: the count is read without a lock. | `supabase/migrations/20261118_account_features.sql:81` | `select * into hit ... for update`, in a new migration. |
+| M2 | Anyone holding a share link can lock it for good with 10 wrong passwords. | same file, line 83 | Lock for a time (store `locked_until`) instead of for good. |
+| M3 | Teams: no way to remove a member or change the join code, and joining has no rate limit. A leaked code gives lasting access. | `supabase/migrations/20261124_teams.sql:9,66` | Add owner-only `remove_member` and `rotate_join_code` functions; rate limit `join_team`. |
+| M4 | Teams: any member can overwrite or delete any shared item, including agent definitions that others then load. | same file, line 47 | Delete only by author or owner; show who changed an item before it is loaded. |
+| M5 | The sandbox hides only five private folders. `~/.local/share/keyrings`, `~/.netrc`, `~/.git-credentials`, `~/.docker`, `~/.kube`, `~/.config/gcloud` and browser profiles are readable, and the network is open. | `core/sandbox.py:24` | Add them (files need `--ro-bind /dev/null`). |
+| M6 | A folder rule keys on the first word only. Approving one `bash`, `sh`, `env`, `python`, `npx` or `find` command allows any later one. | `core/approvals.py:94` | Do not offer "for this folder" for interpreters, or match the first two words. |
+| M7 | Share encryption cost is low for a file that can be guessed offline (scrypt n=2^14, password from 8 characters). Without a password the link alone reads the note. | `core/share.py:27,34` | Raise n to 2^17 with a new file header; say plainly in the dialog that a link without a password is open to anyone holding it. |
+| M8 | The window can call every backend method, and some "approvals" are only a flag the window sends. A script injected into the window would have full control. Today the content security policy blocks outside scripts and notes are never rendered as HTML. | `app/src-tauri/src/sidecar.rs:506`, `core/__main__.py:538` | Keep the policy strict; never add `{@html}`; move confirmation of installs to a native dialog. |
+| M9 | Default tool servers are downloaded and run by `npx` and `uvx`. Top versions are pinned, their dependencies are not. | `core/mcp_config.py:99` | Ship them locked, or ask before the first run. |
+
+## Low
+
+| # | Finding | Where | Suggested fix |
+|---|---|---|---|
+| L1 | Key masking in logs misses Slack app tokens (`xapp-`) and Supabase tokens that appear without "Bearer". | `core/app_log.py:20` | Add `xapp-` and a `eyJ...` pattern. |
+| L2 | Phone picture stream allows any web origin; a random token in the address guards it. | `core/phone_view.py:199` | Allow only the app's own origins. |
+| L3 | `delete-account` allows any web origin. It needs the user's own token, so the risk is small. | `supabase/functions/delete-account/index.ts:8` | Limit to the website's domain once it has one. |
+| L4 | No limit on how many 5 MB files one account may store. | `supabase/migrations/20261130_shared_notes_bucket.sql:5` | Add a per-user count or size check. |
+| L5 | CI actions are pinned to tags, not commit ids, and the dependency audit never fails the run. | `.github/workflows/release.yml:33`, `ci.yml:117` | Pin by commit id; fail on high advisories in shipped packages. |
+
+## Checked, nothing found
+
+- **Secrets:** a pattern search of all history found only made-up test tokens. API keys and Slack tokens are kept in the system keychain.
+- **Network listeners:** the app and window talk over stdin and stdout. Two short-lived listeners on 127.0.0.1 exist: the sign-in return address (protected by PKCE, one use, times out) and the phone picture stream (random token). AGENTS.md rule 5 says "no listener", so it should name these two.
+- **Tauri:** capabilities are narrow (core defaults, fullscreen, folder picker). No shell or file-system plugin.
+- **Supabase row level security:** on for `sync_items`, `usage_days`, `shares`, `teams`, `team_members`, `team_items`; `security definer` functions set `search_path`. Storage rules keep each user in their own folder. Read, not run against a database.
+- **Website share page:** note text is set as text, never as HTML.
+- **Paths:** note, document, code editor, plugin zip, skill and note-history paths are kept inside their folders.
+
+## Dependencies
+
+| Check | Result |
+|---|---|
+| `pip-audit` on the locked Python packages | No known vulnerabilities |
+| `npm audit --omit=dev` (shipped) | 0 vulnerabilities |
+| `npm audit` (with build tools) | 13: 10 critical, 3 moderate, from `cross-spawn` (Windows command injection) and `minimatch`, in lint tooling only. Update when a fixed version is out |
+| Rust crates | Not checked here; CI job `audit` runs `cargo audit` |
+
+## Before an account release
+
+- [ ] A second person reviews this and the account threat model (token theft, phishing, sync uploading private data).
+- [ ] H5 to H7 and M1 to M4 decided.
+- [ ] Tests: expired token, offline start, sign-out wipes the token, sync upload contains no note text and no key.
+- [ ] Rate limits confirmed at the provider; the three migrations run on a staging project.

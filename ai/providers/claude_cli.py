@@ -97,7 +97,13 @@ class ClaudeCliProvider:
                 # CLAUDE_CODE_CHILD_SESSION turns off transcript saving, so the chat's session could not be resumed.
                 env={k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_CHILD_SESSION"},
             )
-            out, err = await asyncio.wait_for(proc.communicate(), timeout=self.timeout)
+            try:
+                out, err = await asyncio.wait_for(proc.communicate(), timeout=self.timeout)
+            finally:
+                # A stop or a timeout must end the program too: left running, it could still change notes.
+                if proc.returncode is None:
+                    proc.kill()
+                    await asyncio.wait_for(proc.wait(), timeout=5)
         except TimeoutError as exc:
             raise ProviderError("the Claude Code CLI did not answer in time") from exc
         except OSError as exc:

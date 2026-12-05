@@ -15,6 +15,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from core import safe_git
+
 FOLDER = "commits"
 MAX_BYTES = 20_000
 PATHS_MAX = 200
@@ -25,8 +27,9 @@ Run = Callable[[list[str], Path], subprocess.CompletedProcess[str]]
 
 
 def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    safe_git.check(cwd)
     return subprocess.run(  # noqa: S603 (fixed git arguments, paths checked to stay inside the repo)
-        ["git", *args],
+        ["git", *safe_git.OPTIONS, *args],
         cwd=cwd,
         capture_output=True,
         text=True,

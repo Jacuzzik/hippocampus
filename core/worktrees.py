@@ -12,14 +12,22 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from core import safe_git
+
 SECONDS = 60
 SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 Run = Callable[[list[str], Path], subprocess.CompletedProcess[str]]
 
 
 def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    safe_git.check(cwd)
     return subprocess.run(  # noqa: S603 (fixed git arguments)
-        ["git", *args], cwd=cwd, capture_output=True, text=True, timeout=SECONDS, check=False
+        ["git", *safe_git.OPTIONS, *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=SECONDS,
+        check=False,
     )
 
 

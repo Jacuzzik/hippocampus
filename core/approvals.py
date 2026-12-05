@@ -107,8 +107,8 @@ def matches(rule: dict[str, str], tool: str, cwd: str, command: str) -> bool:
         return False
     if tool == "Bash":
         words = command.split()
-        # A command chain or substitution is never covered by a first-word rule.
-        if any(mark in command for mark in (";", "&&", "||", "|", "`", "$(", ">", "\n")):
+        # A command chain, redirect or substitution is never covered by a first-word rule.
+        if any(mark in command for mark in (";", "&", "|", "`", "$(", ">", "<(", "\n", "\r")):
             return False
         return bool(words) and words[0] == rule.get("prefix")
     return True

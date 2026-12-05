@@ -18,6 +18,7 @@ from core import (
     inbox,
     mcp_config,
     pins,
+    safe_git,
     safe_write,
     search_all,
     share,
@@ -391,8 +392,9 @@ class AgentsPart:
         folder = request.get("folder")
         if not isinstance(folder, str) or not os.path.isdir(folder):
             raise ValueError("the agent's folder does not exist yet")
+        safe_git.check(folder)
         done = subprocess.run(
-            ["git", "-C", folder, "status", "--short", "--branch"],
+            ["git", *safe_git.OPTIONS, "-C", folder, "status", "--short", "--branch"],
             capture_output=True,
             text=True,
             timeout=10,

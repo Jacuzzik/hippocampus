@@ -13,6 +13,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from core import safe_git
+
 SECONDS = 30
 LIMIT = 200
 DAYS = 30
@@ -65,8 +67,12 @@ def repos(
 
 
 def _git(folder: Path, *args: str, run: Callable[..., Any]) -> str:
+    try:
+        safe_git.check(folder)
+    except ValueError:
+        return ""
     done = run(
-        ["git", "-C", str(folder), *args],
+        ["git", *safe_git.OPTIONS, "-C", str(folder), *args],
         capture_output=True,
         text=True,
         timeout=SECONDS,

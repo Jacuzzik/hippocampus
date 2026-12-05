@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from core import safe_write
+from core import safe_git, safe_write
 
 MAX_READ = 1_000_000
 SKIP = {".git", "node_modules", "__pycache__", ".venv", "target", "dist", ".svelte-kit"}
@@ -163,8 +163,9 @@ def save(folder: object, rel: object, text: object) -> dict[str, Any]:
 
 def _git(folder: object, *args: str) -> str:
     root = _root(folder)
+    safe_git.check(root)
     done = subprocess.run(
-        ["git", "-C", str(root), *args],
+        ["git", *safe_git.OPTIONS, "-C", str(root), *args],
         capture_output=True,
         text=True,
         timeout=_GIT_TIMEOUT,
@@ -196,7 +197,7 @@ def changes(folder: object) -> dict[str, Any]:
 def diff(folder: object, rel: object) -> str:
     target = inside(folder, rel)
     name = target.relative_to(_root(folder)).as_posix()
-    text = _git(folder, "diff", "HEAD", "--", name)
+    text = _git(folder, "diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", name)
     return text or "No changes against the last commit."
 
 

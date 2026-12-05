@@ -6,13 +6,19 @@ The sandbox is the real fence. Inside it:
   - the app's own folder is read-only, so nothing the agent runs can change or delete the app;
   - the hive (every agent's inbox and outbox) is read-only, except the agent's own outbox;
   - private folders (SSH keys and the like) are empty;
+  - the desktop session's sockets are gone, so it cannot ask the keychain for keys or start a program
+    outside the sandbox through the message bus;
   - the agent sees only its own processes, so it cannot stop the app or another agent.
 """
 
+import os
 import shutil
 import subprocess
 from functools import lru_cache
 from pathlib import Path
+
+# Where each user's session sockets live: the message bus (and through it the keychain and systemd).
+RUNTIME_ROOT = Path("/run/user")
 
 # Folders under the home folder that hold keys. Inside the sandbox each one is empty.
 PRIVATE = (".ssh", ".gnupg", ".aws", ".config/gh", ".password-store")
@@ -95,6 +101,9 @@ def wrap(
         path = home / name
         if path.is_dir():
             args += ["--tmpfs", str(path)]
+    runtime = RUNTIME_ROOT / str(os.getuid()) if hasattr(os, "getuid") else None
+    if runtime is not None and runtime.is_dir():
+        args += ["--tmpfs", str(runtime)]
     if cwd is not None and cwd.is_dir():
         args += ["--chdir", str(cwd)]
     return [*args, "--", *argv]

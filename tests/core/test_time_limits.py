@@ -16,6 +16,7 @@ BLOCKING = {
 # Waits that are bounded another way, each with the reason.
 BOUNDED_ELSEWHERE = {
     ("ai/providers/claude_cli.py", "proc.communicate"),  # inside asyncio.wait_for(timeout=...)
+    ("ai/providers/claude_cli.py", "proc.wait"),  # inside asyncio.wait_for(timeout=...)
     ("core/__main__.py", "watcher.ready.wait"),  # raced against the watcher task itself
     ("core/terminal.py", "proc.wait"),  # its own thread, after the terminal has closed
 }
