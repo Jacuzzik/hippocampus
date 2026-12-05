@@ -517,6 +517,12 @@ export async function mockSidecar(
         if (opts.fail.includes(args.method))
           throw new Error(`mock: ${args.method} is set to fail`);
         switch (args.method) {
+          case "engine":
+            return { provider: "claude", model: "claude-sonnet-4-5", folder: "/home/me/notes" };
+          case "issues":
+            return { issues: [] };
+          case "tokens":
+            return { folders: {}, activity: {} };
           case "agents":
             return {
               agents:
