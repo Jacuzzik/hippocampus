@@ -9,7 +9,7 @@
   import { cssToken, fontToken } from "../cssToken.ts";
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import { bootTask } from "../owner/bootTasks.svelte.ts";
   import { backend } from "../backend.svelte.ts";
   import { prefs } from "../prefs.svelte.ts";
@@ -109,6 +109,9 @@
   }
 
   async function startTerminal(): Promise<void> {
+    // The terminal can be mounted from a lazy or hidden panel; wait for bind:this to attach its screen.
+    await tick();
+    if (!(screen instanceof HTMLElement)) return;
     // Colours are read from the app's dark tokens, so the terminal matches the panels.
     const bg = cssToken("md-bg-0");
     const fg = cssToken("md-text");
@@ -156,7 +159,7 @@
         params: { agent: agentId, data },
       }).catch((cause) => report("Could not send to the terminal", cause));
     });
-    unlisten = await listen<{
+    const stopListening = await listen<{
       event?: string;
       agent?: string;
       data?: string;
@@ -186,6 +189,13 @@
         );
       }
     });
+    // A hidden panel can unmount while Tauri is registering the listener. Do not attach
+    // a resize observer to a terminal screen that its cleanup has already disposed.
+    if (term !== opened || !(screen instanceof HTMLElement) || !screen.isConnected) {
+      stopListening();
+      return;
+    }
+    unlisten = stopListening;
     if (followEngine) {
       onEngineChanged = (e: Event) => {
         const detail = (e as CustomEvent<{ provider?: string; model?: string }>)
