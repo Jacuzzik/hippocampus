@@ -1220,6 +1220,16 @@
 
     .rail {
       border-right: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0 0 var(--space-1);
+    }
+
+    .rail :global(.tabs.vertical) {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      width: max-content;
     }
   }
 

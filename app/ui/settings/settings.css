@@ -27,6 +27,11 @@
   margin-top: var(--space-2);
 }
 
+.control-section .row button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .control-section input,
 .control-section textarea {
   min-width: 0;
