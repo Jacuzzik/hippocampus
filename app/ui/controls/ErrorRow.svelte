@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "./Button.svelte";
   // What a list shows when its answer fails: the message, and a button to ask again.
   // The loader is replaced by this row, so a failure is never a silent spinner.
   let {
@@ -10,8 +11,8 @@
 <div class="error-row" role="alert">
   <p class="error">{message}</p>
   {#if onretry}
-    <button type="button" class="retry" onclick={() => void onretry()}
-      >Try again</button
+    <Button variant="plain" class="retry" onclick={() => void onretry()}
+      >Try again</Button
     >
   {/if}
 </div>
@@ -26,7 +27,7 @@
   .error-row p {
     margin: 0;
   }
-  .retry {
+  .error-row :global(.retry) {
     font: inherit;
     color: inherit;
     background: none;

@@ -302,4 +302,5 @@ class JobsPart:
         router = build_router(self.settings, get_api_key())
         reply = asyncio.run(router.chat([{"role": "user", "content": prompt}], []))
         self.ledger.add("helper", reply.tokens)
+        self.changed("budget")
         return reply.text

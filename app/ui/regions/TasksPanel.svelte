@@ -5,7 +5,7 @@
   import OwnerCards from "./OwnerCards.svelte";
   import Loading from "../controls/Loading.svelte";
   import { onMount } from "svelte";
-  import { every } from "../poll.ts";
+  import { onChanged } from "../changed.ts";
   import { flagOn } from "../flags.svelte.ts";
   import { invoke } from "@tauri-apps/api/core";
 
@@ -41,7 +41,7 @@
   }
   onMount(() => {
     void load();
-    return flagOn("panelRefresh") ? every(load, 5000) : undefined;
+    return flagOn("panelRefresh") ? onChanged("tasks", load) : undefined;
   });
 
   // 7.23: one temp per click, on the card's id and title. The cap of running temps is the backend's.

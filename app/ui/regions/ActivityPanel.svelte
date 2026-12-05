@@ -3,7 +3,6 @@
   import Loading from "../controls/Loading.svelte";
   import { onMount } from "svelte";
   import { onChanged } from "../changed.ts";
-  import { every } from "../poll.ts";
   import { flagOn } from "../flags.svelte.ts";
   import { invoke } from "@tauri-apps/api/core";
   import Toggle from "../controls/Toggle.svelte";
@@ -43,7 +42,7 @@
   let exported = $state<string | null>(null);
   let exportFailed = $state<string | null>(null);
 
-  // Read again every few seconds while this tab is open, so it does not go stale.
+  // Read again when the backend reports new activity, so the open tab does not go stale.
   async function load(): Promise<void> {
     if (paused && loaded) return;
     try {
@@ -60,14 +59,7 @@
   }
   onMount(() => {
     void load();
-    const stopTimer = every(load, 5000);
-    const stopChanges = flagOn("panelRefresh")
-      ? onChanged("activity", load)
-      : undefined;
-    return () => {
-      stopTimer();
-      stopChanges?.();
-    };
+    return flagOn("panelRefresh") ? onChanged("activity", load) : undefined;
   });
 
   const label = (row: Row) =>

@@ -2,7 +2,7 @@
   // Tokens the app used today against its daily cap, in the status bar. Click opens Settings, Budgets.
   import { invoke } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
-  import { every } from "../poll.ts";
+  import { onChanged } from "../changed.ts";
   import { meter } from "../spend.ts";
 
   type Budget = {
@@ -24,7 +24,7 @@
   }
   onMount(() => {
     void load();
-    return every(load, 30000);
+    return onChanged("budget", load);
   });
 
   const shown = $derived(

@@ -208,6 +208,14 @@ textarea:focus-visible {
   }
 }
 
+/* L.27: the cross-fade between views (motion.ts, crossFade) takes the shared duration. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-standard);
+}
+
 /* A dialog fades and grows a little into place; the dimmed page behind it fades in. */
 [role="dialog"] {
   animation: dialog-in var(--duration-base) var(--ease-standard);
