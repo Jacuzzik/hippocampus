@@ -637,31 +637,30 @@
 >
   <header>
     <h2>{t("Dashboards")}</h2>
-    <button
-      type="button"
-      class="lock"
-      class:on={prefs.dashboardsLocked}
+    <Button
+      variant="plain"
+      class={["lock", { on: prefs.dashboardsLocked }]}
       aria-label={prefs.dashboardsLocked
         ? t("Dashboards are locked. Open the lock setting")
         : t("Dashboards are unlocked. Open the lock setting")}
       onclick={onsettings}
-      >{prefs.dashboardsLocked ? t("Locked") : t("Unlocked")}</button
+      >{prefs.dashboardsLocked ? t("Locked") : t("Unlocked")}</Button
     >
     <span class="read" role="status"
       >{readAt ? tf("Read at {time}", { time: readAt }) : ""}</span
     >
-    <button
-      type="button"
+    <Button
+      variant="plain"
       onclick={() => {
         refreshed++;
         void load();
-      }}>{t("Refresh")}</button
+      }}>{t("Refresh")}</Button
     >
-    <button
-      type="button"
+    <Button
+      variant="plain"
       class="close"
       aria-label={t("Close dashboards")}
-      onclick={onclose}>×</button
+      onclick={onclose}>×</Button
     >
   </header>
   <div class="body">
@@ -860,7 +859,7 @@
     font-size: var(--font-size-lg);
   }
 
-  header button {
+  header :global(button) {
     min-height: var(--size-28);
     padding: var(--space-1) var(--space-3);
     color: var(--color-text);
@@ -871,7 +870,7 @@
     cursor: pointer;
   }
 
-  header .lock.on {
+  header :global(.lock.on) {
     color: var(--color-accent-on);
     background: var(--color-accent);
     border-color: var(--color-accent);
@@ -882,7 +881,7 @@
     color: var(--color-text-muted);
   }
 
-  header .close {
+  header :global(.close) {
     min-width: var(--size-28);
     padding: 0 var(--space-2);
     color: var(--color-text-muted);

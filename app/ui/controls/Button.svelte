@@ -1,6 +1,7 @@
 <script lang="ts">
   // The one button. Four looks and two sizes, all from tokens; the rest (type, disabled, aria-*, onclick)
   // passes straight through, so a button keeps the name and behaviour its tests already know.
+  // "plain" adds no look: the caller styles it, with :global() under one of its own elements.
   import type { Snippet } from "svelte";
   import type { HTMLButtonAttributes } from "svelte/elements";
 
@@ -10,14 +11,16 @@
     children,
     ...rest
   }: {
-    variant?: "primary" | "secondary" | "danger" | "ghost";
+    variant?: "primary" | "secondary" | "danger" | "ghost" | "plain";
     size?: "sm" | "md";
     children: Snippet;
   } & HTMLButtonAttributes = $props();
 </script>
 
-<button type="button" class="btn {variant} {size}" {...rest}
-  >{@render children()}</button
+<button
+  type="button"
+  class={variant === "plain" ? undefined : ["btn", variant, size]}
+  {...rest}>{@render children()}</button
 >
 
 <style>

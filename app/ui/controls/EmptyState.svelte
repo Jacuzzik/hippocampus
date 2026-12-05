@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from "./Button.svelte";
   // What a list shows when it has nothing: what it is for, why it is empty, and one thing to do next.
   let {
     title,
@@ -16,8 +17,8 @@
 <div class="empty">
   <b>{title}</b>
   {#if text}<p>{text}</p>{/if}
-  {#if action && onaction}<button type="button" onclick={onaction}
-      >{action}</button
+  {#if action && onaction}<Button variant="plain" onclick={onaction}
+      >{action}</Button
     >{/if}
 </div>
 
@@ -41,7 +42,7 @@
     color: var(--color-text-muted);
   }
 
-  button {
+  .empty :global(button) {
     padding: var(--space-1) var(--space-3);
     color: var(--color-text);
     font: inherit;
