@@ -1226,6 +1226,16 @@
     overflow-wrap: anywhere;
   }
 
+  @media (max-width: 600px) {
+    .view header {
+      flex-wrap: wrap;
+    }
+
+    .read {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .tiles li {
       transition: none;

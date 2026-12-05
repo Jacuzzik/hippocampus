@@ -42,4 +42,30 @@
     gap: var(--space-3);
     flex: none;
   }
+
+  @media (max-width: 600px) {
+    .status-bar {
+      flex-direction: column;
+      justify-content: center;
+      align-items: stretch;
+      gap: var(--space-2);
+      white-space: normal;
+    }
+
+    .status-bar > :global(.agent-bar) {
+      width: 100%;
+      flex: none;
+    }
+
+    .status-bar > :global(.agent-bar) > :global(.add) {
+      display: none;
+    }
+
+    .counts {
+      width: 100%;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+  }
 </style>
