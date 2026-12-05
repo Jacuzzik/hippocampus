@@ -10,8 +10,10 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from core import approvals
 from core.settings import ROOT
 from core.vault import open_index
+from tools.registry import Tool
 from tools.vault_tools import vault_tools
 
 PROTOCOL = "2024-11-05"
@@ -31,14 +33,54 @@ VAULT_TOOLS = (
 )
 
 
-def mcp_config(vault: str) -> str:
+def mcp_config(vault: str, approvals_dir: str | None = None, stop_file: str | None = None) -> str:
     """The Claude Code --mcp-config value that starts this server for a vault."""
     server = {
         "command": sys.executable,
-        "args": ["-m", "tools.vault_mcp", vault],
+        "args": ["-m", "tools.vault_mcp", vault, approvals_dir or "", stop_file or ""],
         "env": {"PYTHONPATH": str(ROOT)},
     }
     return json.dumps({"mcpServers": {"vault": server}})
+
+
+def approval_tools(
+    tools: dict[str, Any], approvals_dir: Path, stop_file: Path, *, agent: str = "hippoherman"
+) -> dict[str, Any]:
+    """Put every note-changing tool behind the app's approval cards and stop marker."""
+    guarded = dict(tools)
+    for name, tool in tools.items():
+        if getattr(tool, "tier", "read") not in ("write", "act"):
+            continue
+
+        def run(args: dict[str, Any], *, tool: Tool = tool, name: str = name) -> str:
+            if stop_file.exists():
+                raise RuntimeError("stopped by the kill switch")
+            preview_fn = getattr(tool, "preview", None)
+            preview = preview_fn(args) if preview_fn else f"{name}: {args}"
+            rid = approvals.request(approvals_dir, agent, "Vault note change", str(ROOT), {})
+            pending = approvals_dir / "pending" / f"{rid}.json"
+            try:
+                row = json.loads(pending.read_text(encoding="utf-8"))
+                row.update(file=name, diff=preview)
+                pending.write_text(json.dumps(row), encoding="utf-8")
+                decision = approvals.wait_for(approvals_dir, rid, stop_file=stop_file)
+            finally:
+                approvals.finish(approvals_dir, rid)
+            if decision not in ("once", "folder"):
+                raise RuntimeError("note change was not approved")
+            if stop_file.exists():
+                raise RuntimeError("stopped by the kill switch")
+            return tool.run(args)
+
+        guarded[name] = type(tool)(
+            name=tool.name,
+            tier=tool.tier,
+            description=tool.description,
+            parameters=tool.parameters,
+            run=run,
+            preview=tool.preview,
+        )
+    return guarded
 
 
 def _ok(mid: int | str | None, result: dict[str, Any]) -> dict[str, Any]:
@@ -87,8 +129,18 @@ def handle(msg: dict[str, Any], tools: dict[str, Any]) -> dict[str, Any] | None:
 
 def main() -> None:
     vault = Path(sys.argv[1]).resolve()
+    approvals_dir = (
+        Path(sys.argv[2])
+        if len(sys.argv) > 2 and sys.argv[2]
+        else ROOT / "data" / "storage" / "approvals"
+    )
+    stop_file = (
+        Path(sys.argv[3])
+        if len(sys.argv) > 3 and sys.argv[3]
+        else approvals_dir / "assistant.stopped"
+    )
     indexer = open_index(vault, ROOT / "data" / "storage")
-    tools = vault_tools(indexer, threading.RLock())
+    tools = approval_tools(vault_tools(indexer, threading.RLock()), approvals_dir, stop_file)
     for line in sys.stdin:
         try:
             msg = json.loads(line)
