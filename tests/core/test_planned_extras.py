@@ -218,7 +218,7 @@ def test_the_code_editor_reads_saves_and_shows_git_inside_the_folder(tmp_path: P
     folder = tmp_path / "agent"
     folder.mkdir()
     (tmp_path / "secret.txt").write_text("no", encoding="utf-8")
-    (folder / "a.py").write_text("print(1)\n", encoding="utf-8")
+    (folder / "a.py").write_bytes(b"print(1)\n")
     (folder / "bin.dat").write_bytes(b"\0\1\2")
     (folder / "sub").mkdir()
     (folder / "node_modules").mkdir()

@@ -44,8 +44,8 @@ def test_a_bad_name_or_text_is_refused_and_nothing_is_written(
 def test_the_notes_are_zipped_and_the_vault_is_left_as_it_was(tmp_path: Path) -> None:
     vault = tmp_path / "vault"
     (vault / "ideas").mkdir(parents=True)
-    (vault / "alpha.md").write_text("# Alpha\n", encoding="utf-8")
-    (vault / "ideas" / "beta.md").write_text("# Beta\n", encoding="utf-8")
+    (vault / "alpha.md").write_bytes(b"# Alpha\n")
+    (vault / "ideas" / "beta.md").write_bytes(b"# Beta\n")
     (vault / "picture.png").write_bytes(b"png")
     (vault / ".obsidian").mkdir()
     (vault / ".obsidian" / "hidden.md").write_text("no", encoding="utf-8")
