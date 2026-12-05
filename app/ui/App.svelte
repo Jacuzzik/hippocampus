@@ -2,6 +2,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
+  import { crossFade } from "./motion.ts";
   import { watchAlerts } from "./alerts.ts";
   import GraphRegion from "./regions/GraphRegion.svelte";
   import NoteSidebar from "./regions/NoteSidebar.svelte";
@@ -122,9 +123,14 @@
   // takes the space of the notes, graph and Control Room, the bottom bar goes and the agent cards move to a
   // column on the right. The graph and the terminals stay mounted underneath, so nothing restarts.
   let dashOpen = $state(false);
+  function openDashboards(): void {
+    crossFade(() => (dashOpen = true));
+  }
   function closeDashboards(): void {
-    dashOpen = false;
-    viewKey++; // the graph was hidden, so refit it to its canvas
+    crossFade(() => {
+      dashOpen = false;
+      viewKey++; // the graph was hidden, so refit it to its canvas
+    });
   }
   // The settings: six tabs, from the ribbon or the command palette.
   let settingsOpen = $state(false);
@@ -182,7 +188,7 @@
       // In a terminal Ctrl+D ends the input, so it is left to the terminal there.
       if ((e.target as HTMLElement | null)?.closest?.(".xterm")) return;
       if (dashOpen) closeDashboards();
-      else dashOpen = true;
+      else openDashboards();
     } else if (e.key === ",") {
       settingsStart = "General";
       settingsOpen = true;
@@ -257,7 +263,7 @@
       },
     },
     { id: "add-agent", label: "Add an agent", run: () => (addOpen = true) },
-    { id: "dashboards", label: "Dashboards", run: () => (dashOpen = true) },
+    { id: "dashboards", label: "Dashboards", run: openDashboards },
     // One entry per right-panel tab, so every view opens from the keyboard.
     ...PANEL_TABS.map((id) => ({
       id: `tab-${id}`,
@@ -406,7 +412,7 @@
     onclose={() => (box = null)}
     onnote={(path) => (selectedId = path)}
     onagent={(id) => selectAgent(id)}
-    ondashboards={() => (dashOpen = true)}
+    ondashboards={openDashboards}
   />
 {:else if box === "capture"}
   <QuickCapture onclose={() => (box = null)} global={captureGlobal} />
@@ -507,7 +513,7 @@
       {viewKey}
       fullscreen={terminalOnly}
       onfullscreen={() => (terminalOnly = !terminalOnly)}
-      ondashboards={() => (dashOpen = true)}
+      ondashboards={openDashboards}
       onadd={() => (addOpen = true)}
       onpalette={() => (box = "palette")}
       onlock={() => {

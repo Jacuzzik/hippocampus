@@ -117,3 +117,31 @@ test("the context bar eases to a new value instead of jumping", async ({
   });
   expect(style).toEqual({ prop: "width", time: "0.32s" });
 });
+
+for (const motion of ["on", "off"]) {
+  test(`a change of view cross-fades only with motion ${motion}`, async ({
+    page,
+  }) => {
+    await mockSidecar(page);
+    await page.addInitScript((value) => {
+      localStorage.setItem(
+        "hippocampus.prefs",
+        JSON.stringify({ motion: value, intro: "off" }),
+      );
+      const real = document.startViewTransition.bind(document);
+      document.startViewTransition = (update) => {
+        document.body.dataset.faded = "yes";
+        return real(update);
+      };
+    }, motion);
+    await page.goto("/");
+    await expect(page.locator(".ctx-fill").first()).toBeAttached();
+    await page.keyboard.press("Control+d");
+    await expect(
+      page.getByRole("complementary", { name: "Agent cards" }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => document.body.dataset.faded)).toBe(
+      motion === "on" ? "yes" : undefined,
+    );
+  });
+}

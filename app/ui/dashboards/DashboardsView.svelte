@@ -4,6 +4,7 @@
   // Numbers are read when a dashboard opens and when Refresh is pressed, never on a timer.
   // Locked (Settings > Dashboards) makes the tiles read-only: no click, no typing, no keyboard focus.
   import { invoke } from "@tauri-apps/api/core";
+  import { crossFade } from "../motion.ts";
   import { t, tf } from "../i18n/index.svelte.ts";
   import { SvelteMap } from "svelte/reactivity";
   import ErrorRow from "../controls/ErrorRow.svelte";
@@ -690,7 +691,7 @@
             class="icon-btn app-btn"
             class:on={current === item.id}
             aria-pressed={current === item.id}
-            onclick={() => (current = item.id)}
+            onclick={() => crossFade(() => (current = item.id))}
           >
             {item.label}
           </button>
@@ -702,7 +703,7 @@
             aria-label={t(item.label)}
             aria-pressed={current === item.id}
             data-tip={t(item.label)}
-            onclick={() => (current = item.id)}
+            onclick={() => crossFade(() => (current = item.id))}
           >
             <DashIcon name={item.id} />
           </button>
