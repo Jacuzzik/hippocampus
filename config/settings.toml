@@ -19,3 +19,6 @@ path = "data/brains/Hippocampus"
 
 [network]
 mode = "converse"
+
+[slack]
+allowed_user_ids = []

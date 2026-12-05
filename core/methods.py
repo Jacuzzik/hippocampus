@@ -275,6 +275,10 @@ METHODS: dict[str, Method] = {
     "slack_status": _m(
         "Slack over Socket Mode: whether each token is saved, on or off, connected, and the counts."
     ),
+    "slack_allowlist_set": _m(
+        "Set the Slack user ids allowed to send requests. An empty list refuses all inbound requests.",
+        ("user_ids", "a list of Slack user ids"),
+    ),
     "slack_set_tokens": _m(
         "Save or replace the Slack app token (xapp-) and bot token (xoxb-). An empty value clears one. "
         "Changing a token switches Slack off.",

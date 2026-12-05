@@ -62,6 +62,7 @@ def bridge(tmp_path: Path, agents: set[str] | None = None) -> slack_socket.Bridg
         lambda: agents or {"hippoherman"},
         web_factory=FakeWeb,
         socket_factory=FakeSocket,
+        allowed_users=lambda: {"U1"},
     )
 
 
@@ -109,6 +110,13 @@ def test_other_events_are_ignored(tmp_path: Path) -> None:
     assert hub.receive(event(text="from the bot", user=BOT_ID)) is None
     assert hub.receive(event(text="edited", subtype="message_changed")) is None
     assert hub.receive(event(text="a bot", bot_id="B1")) is None
+    assert hub.forwarded == 0
+
+
+def test_unknown_slack_users_are_refused_by_default(tmp_path: Path) -> None:
+    hub = slack_socket.Bridge(tmp_path, lambda: {"hippoherman"})
+    hub.bot_user_id = BOT_ID
+    assert hub.receive(event(text="run this")) is None
     assert hub.forwarded == 0
 
 

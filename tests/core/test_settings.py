@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from core.settings import Settings, load_settings, save_vault
+from core.settings import Settings, load_settings, save_slack_user_ids, save_vault
 
 
 def test_missing_file_gives_defaults(tmp_path: Path) -> None:
@@ -69,6 +69,15 @@ def test_save_vault_writes_the_path_and_keeps_other_sections(tmp_path: Path) -> 
     assert data["vault"] == {"path": str(folder)}
     assert data["ai"] == {"provider": "claude"}
     assert load_settings(path).vault == folder.resolve()
+
+
+def test_slack_allowlist_defaults_closed_and_round_trips(tmp_path: Path) -> None:
+    path = tmp_path / "settings.toml"
+    assert load_settings(path).slack_allowed_user_ids == ()
+    assert save_slack_user_ids(["U123", "W456", "U123"], path) == ("U123", "W456")
+    assert load_settings(path).slack_allowed_user_ids == ("U123", "W456")
+    with pytest.raises(ValueError, match="Slack user ids"):
+        save_slack_user_ids(["not-an-id"], path)
 
 
 def test_engine_switch_refuses_unknown_provider_and_model(tmp_path: Path) -> None:
@@ -144,6 +153,7 @@ def test_every_settings_field_has_a_schema_row_and_defaults_agree() -> None:
         "breaker_tokens_warn": ["breaker.tokens_warn"],
         "breaker_tokens_stop": ["breaker.tokens_stop"],
         "gates_spend_run_tokens": ["gates.spend_run_tokens"],
+        "slack_allowed_user_ids": ["slack.allowed_user_ids"],
         "local_servers": ["local_servers.lmstudio", "local_servers.vllm"],
     }
     assert set(by_field) == {f.name for f in fields(Settings)}, (
