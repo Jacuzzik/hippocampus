@@ -72,7 +72,7 @@ A name the file builds at run time is not listed.
 | `ui/settings/SettingsDialog.svelte` | `clear_activity`, `clear_crashes`, `crashes`, `doctor`, `export_notes`, `fleet`, `link_doctor`, `logs`, `set_agent_shell`, `set_number`, `set_telemetry`, `set_vault`, `settings`, `settings_export`, `settings_import`, `telemetry` | yes |
 | `ui/settings/ShareSection.svelte` | `share_list`, `share_revoke` | yes |
 | `ui/settings/SkillsSection.svelte` | `open_skill_folder`, `remove_skill`, `skills` | yes |
-| `ui/settings/SlackSection.svelte` | `slack_set_tokens`, `slack_status`, `slack_test` | yes |
+| `ui/settings/SlackSection.svelte` | `slack_allowlist_set`, `slack_set_tokens`, `slack_status`, `slack_test` | yes |
 | `ui/settings/TeamsSection.svelte` | `team_get`, `team_save`, `teams_state` | yes |
 | `ui/settings/TriggersSection.svelte` | `agents`, `delete_webhook`, `jobs`, `network`, `run_webhook`, `save_webhook`, `webhooks` | yes |
 | `ui/settings/UpdatesSection.svelte` | (built at run time) | yes |

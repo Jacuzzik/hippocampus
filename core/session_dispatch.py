@@ -218,6 +218,7 @@ class DispatchPart:
                     "slack_state": self.slack_retired,
                     "slack_disconnect": self.slack_retired,
                     "slack_status": self.slack_socket_status,
+                    "slack_allowlist_set": self.slack_allowlist_set,
                     "slack_test": self.slack_test,
                     "slack_enable": self.slack_enable,
                     "slack_disable": self.slack_disable,
@@ -268,6 +269,9 @@ class DispatchPart:
 
     def stop(self) -> dict[str, Any]:
         self.kill.trigger()
+        with self._assistant_run_lock:
+            for path in self._assistant_stop_files:
+                path.touch()
         approvals.deny_all(self.approvals_path)
         self.dictation_cancel()
         return {"stopped": True}

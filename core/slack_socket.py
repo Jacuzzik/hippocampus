@@ -109,11 +109,13 @@ class Bridge:
         known_agents: Callable[[], set[str]],
         web_factory: WebFactory = web_client,
         socket_factory: SocketFactory = socket_client,
+        allowed_users: Callable[[], set[str]] | None = None,
     ) -> None:
         self.hive = hive
         self.known_agents = known_agents
         self.web_factory = web_factory
         self.socket_factory = socket_factory
+        self.allowed_users = allowed_users or (lambda: set())
         self.bot_user_id = ""
         self.forwarded = 0
         self.answered = 0
@@ -158,6 +160,8 @@ class Bridge:
         if event.get("subtype") or event.get("bot_id") or not event.get("user"):
             return None
         if event.get("user") == self.bot_user_id:
+            return None
+        if str(event.get("user") or "") not in self.allowed_users():
             return None
         direct = kind == "message" and event.get("channel_type") == "im"
         if kind != "app_mention" and not direct:

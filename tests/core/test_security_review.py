@@ -10,6 +10,7 @@ import pytest
 
 from ai.providers import claude_cli
 from core import approvals, code_editor, commit_queue, sandbox
+from tools.registry import Tool
 
 
 @pytest.mark.parametrize(
@@ -69,6 +70,61 @@ def test_the_sandbox_hides_the_session_sockets(
     monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/bwrap")
     argv = sandbox.wrap(["true"], app_root=tmp_path / "app", home=tmp_path)
     assert argv[argv.index(str(runtime)) - 1] == "--tmpfs"
+
+
+def test_sandbox_home_is_read_only_except_explicit_work_and_protected_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    for name in (".bashrc", ".profile"):
+        (home / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / name).write_text("x")
+    for name in (".config/autostart", ".config/systemd", "work"):
+        (home / name).mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/bwrap")
+    argv = sandbox.wrap(["true"], app_root=tmp_path / "app", home=home, writable=[home / "work"])
+    assert argv[argv.index(str(home.resolve())) - 1] == "--ro-bind"
+    for name in (".bashrc", ".profile", ".config/autostart", ".config/systemd"):
+        path = str((home / name).resolve())
+        assert argv[argv.index(path) - 1] == "--ro-bind"
+    work = str((home / "work").resolve())
+    assert argv[argv.index(work) - 1] == "--bind"
+
+
+def test_vault_mutations_wait_for_an_approval_and_stop_cancels_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tools.vault_mcp import approval_tools
+
+    called: list[bool] = []
+    tool = Tool(
+        "delete_note",
+        "act",
+        "Delete",
+        {},
+        lambda _args: called.append(True) or "deleted",
+        lambda _args: "delete note.md",
+    )
+    stop_file = tmp_path / "stop"
+    guarded = approval_tools({"delete_note": tool}, tmp_path / "approvals", stop_file)
+    seen: list[dict[str, object]] = []
+
+    def deny(base: Path, rid: str, **kwargs: object) -> str:
+        row = approvals.waiting(base)[0]
+        seen.append(row)
+        return "deny"
+
+    monkeypatch.setattr(approvals, "wait_for", deny)
+    with pytest.raises(RuntimeError, match="not approved"):
+        guarded["delete_note"].run({})
+    assert not called
+    assert seen[0]["diff"] == "delete note.md" and seen[0]["rule"] == ""
+    monkeypatch.setattr(approvals, "wait_for", lambda *_args, **_kwargs: "once")
+    assert guarded["delete_note"].run({}) == "deleted"
+    assert called
+    stop_file.touch()
+    with pytest.raises(RuntimeError, match="kill switch"):
+        guarded["delete_note"].run({})
 
 
 def test_a_stopped_chat_kills_the_claude_program(monkeypatch: pytest.MonkeyPatch) -> None:

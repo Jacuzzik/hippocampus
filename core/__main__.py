@@ -156,6 +156,8 @@ class Session(
         settings_path: Path = SETTINGS_PATH,
     ) -> None:
         self.storage = storage
+        self._assistant_run_lock = threading.Lock()
+        self._assistant_stop_files: set[Path] = set()
         # Bring an older data folder up to this version (after a backup); refuse one from a newer app.
         migrate.migrate(storage)
         # The sessions and chat history live in the app's storage folder, which survives restarts.
@@ -334,7 +336,17 @@ class Session(
         self.kill.reset()  # a stop only ends the work that was running when it was sent
         tools = vault_tools(self.indexer, self.lock) if self.indexer is not None else {}
         tools.update(agent_tools(self.hive_path, self.agents_path))
+        stop_dir = self.storage / "assistant_runs"
+        stop_dir.mkdir(parents=True, exist_ok=True)
+        stop_file = stop_dir / f"{uuid.uuid4().hex}.stopped"
+        with self._assistant_run_lock:
+            self._assistant_stop_files.add(stop_file)
         router = build_router(self.settings, get_api_key(), agent_name)
+        if getattr(router.primary, "name", "") == "claude-cli" and getattr(
+            router.primary, "vault", None
+        ):
+            router.primary.approvals_dir = str(self.approvals_path)
+            router.primary.stop_file = str(stop_file)
 
         def emit(event: dict[str, Any]) -> None:
             self.journal_event(event)
@@ -359,6 +371,10 @@ class Session(
             self.note("handoff", text=f"paused at {paused.limit} tool calls; Continue resumes it")
             return {"reply": "", "stopped": False, "limit": paused.limit}
         finally:
+            with self._assistant_run_lock:
+                self._assistant_stop_files.discard(stop_file)
+            if not stop_file.exists():
+                stop_file.unlink(missing_ok=True)
             self.ledger.add("assistant", agent.tokens_used, by=agent_name)
             self.changed("budget")
         return {"reply": reply, "stopped": False}

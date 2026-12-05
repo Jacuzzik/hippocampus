@@ -25,13 +25,15 @@ Behaviour changes to know about:
 
 Left open in H2: git submodules' own configs are not checked.
 
-## High: not fixed (need a design decision)
+## High: fixed
 
 | # | Finding | Where | Suggested fix |
 |---|---|---|---|
-| H5 | The main chat on Claude Code edits, moves, deletes and exports notes with **no confirm card**, and the tool server does not check the kill switch. Breaks AGENTS.md rules 2 and 4 and the Write and Act tiers. Text in a note could steer it. | `ai/providers/claude_cli.py:71`, `tools/vault_mcp.py:78` | Have the tool server send write and act calls to the same approvals folder the agent hook uses (`core/approvals.py`) and wait; deny on stop. |
-| H6 | The sandbox keeps the whole home folder writable. An agent can add to `~/.bashrc`, `~/.profile`, `~/.config/autostart`, `~/.config/systemd/user` or `~/.gitconfig`, which later runs outside the sandbox. | `core/sandbox.py:54` | Make the home folder read-only and list what is writable, or at least bind those paths read-only. Test each agent program afterwards. |
-| H7 | Slack: anyone who can message or mention the bot sends a "request" to an agent. There is no list of allowed people or channels. With an agent on full autonomy this is remote command execution by any workspace member. | `core/slack_socket.py:156` | Require a list of allowed Slack user ids; ignore everyone else; show it on the Slack card. |
+| H5 | The main chat on Claude Code edits, moves, deletes and exports notes with **no confirm card**, and the tool server does not check the kill switch. Breaks AGENTS.md rules 2 and 4 and the Write and Act tiers. Text in a note could steer it. | `ai/providers/claude_cli.py`, `tools/vault_mcp.py` | **Fixed in `1770a7038cd083b8f776ff5c4c171311476a8c88`.** Note-changing calls use the existing approvals queue, show the tool preview, and stop before running if denied, timed out or stopped. Test: `test_vault_mutations_wait_for_an_approval_and_stop_cancels_them`. |
+| H6 | The sandbox keeps the whole home folder writable. An agent can add to `~/.bashrc`, `~/.profile`, `~/.config/autostart`, `~/.config/systemd/user` or `~/.gitconfig`, which later runs outside the sandbox. | `core/sandbox.py` | **Fixed in `311f0d2a8f8292b1a524ac4e3fe0ec8cd5110e4e`.** Home is read-only; explicit work and app-data binds remain writable, and startup and user-systemd paths are rebound read-only. Tests: `test_sandbox_home_is_read_only_except_explicit_work_and_protected_paths` and `tests/core/test_sandbox.py`. |
+| H7 | Slack: anyone who can message or mention the bot sends a "request" to an agent. There is no list of allowed people or channels. With an agent on full autonomy this is remote command execution by any workspace member. | `core/slack_socket.py`, Settings > Slack | **Fixed in `1964c773d21acd9f9fd38dde4482946ee65eff3e`.** Only configured Slack user IDs are forwarded. The setting defaults to an empty list, which refuses all requests until IDs are added. Tests: `test_unknown_slack_users_are_refused_by_default` and `test_slack_allowlist_defaults_closed_and_round_trips`. |
+
+Behaviour changes: every main-chat note mutation now waits for an approval card, including creates and edits, because the existing tools replace whole notes and the approval model has no smaller safe edit operation. Reads stay direct. Slack requests from every user are refused until the owner adds allowed user IDs in Settings > Slack; Slack token validation does not reveal the workspace member who installed the app.
 
 ## Medium
 
@@ -80,7 +82,7 @@ Each fix has a test in `tests/core/test_security_medium.py`. The migration `supa
 ## Before an account release
 
 - [ ] A second person reviews this and the account threat model (token theft, phishing, sync uploading private data).
-- [ ] H5 to H7 decided.
+- [x] H5 to H7 decided and fixed above.
 - [ ] `20261205_security_fixes.sql` applied (M1 to M4, fixed in `3a619cc`).
 - [ ] Tests: expired token, offline start, sign-out wipes the token, sync upload contains no note text and no key.
 - [ ] Rate limits confirmed at the provider; the four migrations run on a staging project.

@@ -6,6 +6,7 @@ switches it off again, so the new tokens are tested before anything runs. Tokens
 
 import logging
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from keyring.errors import KeyringError
 from ai import keys, network
 from core import added_agents, slack_socket
 from core.session_shared import KEYCHAIN_MISSING
+from core.settings import save_slack_user_ids
 
 APP_KEY = "slack-app-token"
 BOT_KEY = "slack-bot-token"
@@ -75,6 +77,7 @@ class SlackSocketPart:
                 known,
                 self.__dict__.get("_slack_socket_web", slack_socket.web_client),
                 self.__dict__.get("_slack_socket_open", slack_socket.socket_client),
+                lambda: set(self.settings.slack_allowed_user_ids),
             )
         return self.__dict__["_slack_socket"]  # type: ignore[no-any-return]
 
@@ -113,9 +116,19 @@ class SlackSocketPart:
             "team": str(saved.get("slack_socket_team") or ""),
             "bot": str(saved.get("slack_socket_bot") or ""),
             "error": str(self.__dict__.get("slack_socket_error", "")),
+            "allowed_user_ids": list(self.settings.slack_allowed_user_ids),
             "forwarded": bridge.forwarded if bridge else 0,
             "answered": bridge.answered if bridge else 0,
         }
+
+    def slack_allowlist_set(self, request: dict[str, Any]) -> dict[str, Any]:
+        ids = request.get("user_ids")
+        self.settings = replace(
+            self.settings,
+            slack_allowed_user_ids=save_slack_user_ids(ids, self.settings_path),
+        )
+        self.note("setting", text="updated Slack allowed user ids")
+        return self.slack_socket_status()
 
     def slack_set_tokens(self, request: dict[str, Any]) -> dict[str, Any]:
         """Save or replace either token. An empty value clears that token. Nothing is sent to Slack here."""

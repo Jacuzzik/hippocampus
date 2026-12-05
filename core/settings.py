@@ -70,6 +70,8 @@ class Settings:
     breaker_tokens_stop: int = TOKEN_TRIP
     # Tokens one Claude Code run may use before it asks first (7.19); 0 means off.
     gates_spend_run_tokens: int = 0
+    # Slack sender ids permitted to create agent requests. Empty refuses all inbound requests.
+    slack_allowed_user_ids: tuple[str, ...] = ()
 
 
 logger = logging.getLogger("hippocampus.core")
@@ -203,6 +205,12 @@ SCHEMA: tuple[dict[str, object], ...] = (
         "type": "int",
         "default": 0,
         "help": "Tokens one Claude Code run may use before it asks you first; 0 turns the gate off.",
+    },
+    {
+        "key": "slack.allowed_user_ids",
+        "type": "list",
+        "default": [],
+        "help": "Slack user ids allowed to send requests to the assistant. Empty refuses all requests.",
     },
     {
         "key": "local_servers.vllm",
@@ -378,11 +386,14 @@ def load_settings(path: Path = SETTINGS_PATH) -> Settings:
     _breaker_pair(warn, stop)
     gate_table = data.get("gates", {})
     spend_run = _in_range("gates.spend_run_tokens", gate_table.get("spend_run_tokens", 0))
+    slack = data.get("slack", {})
+    slack_ids = _slack_user_ids(slack.get("allowed_user_ids", []))
     return Settings(
         delivery_seconds=delivery,
         breaker_tokens_warn=warn,
         breaker_tokens_stop=stop,
         gates_spend_run_tokens=spend_run,
+        slack_allowed_user_ids=slack_ids,
         vault=(path.parent.parent / vault).resolve() if vault else None,
         provider=_provider(ai.get("provider", defaults.provider)),
         provider_model=str(ai.get("provider_model", defaults.provider_model)),
@@ -419,6 +430,24 @@ NUMBER_FIELDS = {
     "breaker.tokens_stop": "breaker_tokens_stop",
     "gates.spend_run_tokens": "gates_spend_run_tokens",
 }
+
+_SLACK_USER_ID = re.compile(r"[UW][A-Z0-9]{2,20}")
+
+
+def _slack_user_ids(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list) or any(
+        not isinstance(item, str) or not _SLACK_USER_ID.fullmatch(item) for item in value
+    ):
+        raise ValueError("slack.allowed_user_ids must be a list of Slack user ids")
+    return tuple(dict.fromkeys(value))
+
+
+def save_slack_user_ids(ids: object, path: Path = SETTINGS_PATH) -> tuple[str, ...]:
+    values = _slack_user_ids(ids)
+    entry = "allowed_user_ids = " + json.dumps(list(values))
+    block = f"[slack]\n{entry}"
+    _write(path, _replace_sections(_read(path), ("[slack]",), [block]))
+    return values
 
 
 def _in_range(key: str, value: object) -> int:

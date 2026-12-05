@@ -93,7 +93,7 @@ def folder_allowed(tool: str, command: str) -> bool:
     """Whether "approve for this folder" may be offered. Never for an interpreter or a shell, nor for a command
     that starts by setting a variable (the program that runs is then not the first word)."""
     if tool != "Bash":
-        return True
+        return tool in ("Edit", "Write", "MultiEdit", "NotebookEdit")
     words = command.split()
     if not words or "=" in words[0]:
         return False
@@ -214,18 +214,29 @@ def deny_all(base: Path) -> int:
     return count
 
 
-def wait_for(base: Path, rid: str, seconds: float = WAIT_SECONDS, step: float = 0.5) -> str | None:
+def wait_for(
+    base: Path,
+    rid: str,
+    seconds: float = WAIT_SECONDS,
+    step: float = 0.5,
+    stop_file: Path | None = None,
+) -> str | None:
     """Block until the app answers. None means nobody answered in time."""
     _, answers = _dirs(base)
     target = answers / f"{rid}.json"
     deadline = time.time() + seconds
     while time.time() < deadline:
+        if stop_file is not None and stop_file.exists():
+            target.unlink(missing_ok=True)
+            return "deny"
         if target.is_file():
             try:
                 decision = json.loads(target.read_text(encoding="utf-8")).get("decision")
             except (OSError, ValueError):
                 decision = None
             target.unlink(missing_ok=True)
+            if stop_file is not None and stop_file.exists():
+                return "deny"
             return str(decision) if decision in DECISIONS else "deny"
         time.sleep(step)
     return None

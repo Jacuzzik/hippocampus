@@ -16,12 +16,14 @@
     error: string;
     forwarded: number;
     answered: number;
+    allowed_user_ids: string[];
   };
   let status = $state<Status | null>(null);
   let appToken = $state("");
   let botToken = $state("");
   let error = $state("");
   let busy = $state(false);
+  let allowedUsers = $state("");
 
   async function act(fn: () => Promise<void>): Promise<void> {
     busy = true;
@@ -36,6 +38,12 @@
   }
   async function refresh(): Promise<void> {
     status = await call<Status>("slack_status");
+    allowedUsers = status.allowed_user_ids.join(", ");
+  }
+  async function saveAllowedUsers(): Promise<void> {
+    const user_ids = [...new Set(allowedUsers.split(/[\s,]+/).filter(Boolean))];
+    status = await call<Status>("slack_allowlist_set", { user_ids });
+    allowedUsers = status.allowed_user_ids.join(", ");
   }
   // Only the fields the user typed are sent: an absent field is left alone, an empty one clears that token.
   async function saveTokens(params: Record<string, string>): Promise<void> {
@@ -131,6 +139,31 @@
       {status.bot_token ? "Bot token saved." : "No bot token saved."}
       {#if status.team}Workspace {status.team}, bot {status.bot}.{/if}
     </p>
+    <form
+      class="tokens"
+      onsubmit={(e) => {
+        e.preventDefault();
+        void act(saveAllowedUsers);
+      }}
+    >
+      <label>
+        Allowed Slack user IDs
+        <textarea
+          rows="3"
+          autocomplete="off"
+          placeholder="U012ABCDEF, W012ABCDEF"
+          bind:value={allowedUsers}
+        ></textarea>
+      </label>
+      <p class="muted">
+        Only these people can send requests to agents. Find an ID in a Slack profile’s
+        menu. No IDs means all incoming requests are refused.
+      </p>
+      {#if status.allowed_user_ids.length === 0}
+        <p class="muted">No allowed users are set; all incoming Slack requests are refused.</p>
+      {/if}
+      <Button type="submit" variant="primary" disabled={busy}>Save allowed IDs</Button>
+    </form>
     <div class="row">
       <Toggle
         ariaLabel="Slack bridge"

@@ -39,11 +39,15 @@ class ClaudeCliProvider:
         agent: str = "hippoherman",
         timeout: float = 120.0,
         vault: str | None = None,
+        approvals_dir: str | None = None,
+        stop_file: str | None = None,
     ) -> None:
         self.model = model
         self.agent = agent
         self.timeout = timeout
         self.vault = vault
+        self.approvals_dir = approvals_dir
+        self.stop_file = stop_file
 
     async def chat(self, messages: list[dict[str, Any]], tools: list[ToolSpec]) -> Reply:
         if not network.allows_model_calls():
@@ -66,7 +70,7 @@ class ClaudeCliProvider:
             # The notes are reached only through the app's vault tools (tools/vault_mcp.py): no shell, no web.
             args += [
                 "--mcp-config",
-                mcp_config(self.vault),
+                mcp_config(self.vault, self.approvals_dir, self.stop_file),
                 "--strict-mcp-config",
                 "--allowedTools",
                 *[f"mcp__vault__{name}" for name in VAULT_TOOLS],

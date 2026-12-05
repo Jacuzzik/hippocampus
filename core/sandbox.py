@@ -2,7 +2,7 @@
 
 Word patterns such as "no rm" are best effort: a shell can always reach a file no pattern names.
 The sandbox is the real fence. Inside it:
-  - the whole system is read-only, except the user's home folder;
+  - the whole system and the user's home folder are read-only, except explicitly opened work folders;
   - the app's own folder is read-only, so nothing the agent runs can change or delete the app;
   - the hive (every agent's inbox and outbox) is read-only, except the agent's own outbox;
   - private folders (SSH keys and the like) are empty;
@@ -104,7 +104,7 @@ def wrap(
         "--tmpfs", "/tmp",
     ]  # fmt: skip
     app_root = app_root.resolve()
-    rules: list[tuple[Path, str]] = [(home.resolve(), "--bind"), (app_root, "--ro-bind")]
+    rules: list[tuple[Path, str]] = [(home.resolve(), "--ro-bind"), (app_root, "--ro-bind")]
     rules += [
         ((home / name).resolve(), "--ro-bind") for name in APP_PATHS if (home / name).exists()
     ]
@@ -115,7 +115,7 @@ def wrap(
         path = path.resolve()
         # A writable folder that holds the app (the home folder, say) must not reopen it, and the app
         # folder itself is never writable. Deeper rules are applied last, so they win.
-        if path == app_root:
+        if path == app_root or path == home.resolve():
             continue
         rules.append((path, "--bind"))
     # Shallow paths first: a rule for a folder inside another always wins over the outer one,
@@ -130,6 +130,11 @@ def wrap(
         path = home / name
         if path.is_file():
             args += ["--ro-bind", "/dev/null", str(path.resolve())]
+    # Startup hooks must never become an indirect way to run an agent's changes outside the sandbox.
+    for name in (".bashrc", ".profile", ".config/autostart", ".config/systemd"):
+        path = home / name
+        if path.exists():
+            args += ["--ro-bind", str(path.resolve()), str(path.resolve())]
     runtime = RUNTIME_ROOT / str(os.getuid()) if hasattr(os, "getuid") else None
     if runtime is not None and runtime.is_dir():
         args += ["--tmpfs", str(runtime)]
