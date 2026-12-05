@@ -83,7 +83,17 @@ def test_a_slow_cli_that_reacts_after_the_second_try_is_delivered(monkeypatch) -
     proc = FakeProc(None)
     terms.procs["ada"] = (proc, write_end)  # type: ignore[assignment]
     terms.last_output["ada"] = time.time()
-    _react_later(terms, 0.4)  # after the first 0.3 s wait, during the second
+    # Answer only to the second send. A timer raced the two waits on a loaded macOS runner.
+    sends: list[str] = []
+
+    def log_event(agent: str, text: str) -> None:
+        if text == "briefing pointer sent":
+            sends.append(text)
+            if len(sends) == 2:
+                terms.last_output[agent] = time.time() + 1
+
+    monkeypatch.setattr(terms, "_log_event", log_event)
+    terms.last_output["ada"] = 0.0
     terms._send_briefing("ada", proc, write_end, "/tmp/briefings/ada.md")  # type: ignore[arg-type]
     assert terms.briefing_delivery["ada"] == "Delivered: typed into the terminal (took 2 tries)"
     os.close(read_end)

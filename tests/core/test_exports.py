@@ -29,6 +29,9 @@ def test_a_text_is_saved_under_a_dated_name_in_the_exports_folder(tmp_path: Path
         ("graph.svg", "x" * (exports.MAX_TEXT + 1)),
         (None, "x"),
     ],
+    # Named ids: pytest puts the id in an environment variable, and an id made from the huge text
+    # breaks Windows (32767 characters at most) and hangs the error report until the job limit.
+    ids=["parent-path", "bad-suffix", "capital", "absolute", "empty", "too-long", "no-name"],
 )
 def test_a_bad_name_or_text_is_refused_and_nothing_is_written(
     tmp_path: Path, name: object, text: object

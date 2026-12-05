@@ -19,6 +19,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # A hung Windows runner ignores the step limit below and runs to GitHub's 6 hours.
+    timeout-minutes: 25
     # Windows is non-blocking until issue #3 is fixed: the full pytest run exits 1 with no output on
     # windows-latest only, and its cause is not yet found. Each test file passes alone.
     continue-on-error: ${{ matrix.os == 'windows-latest' }}
