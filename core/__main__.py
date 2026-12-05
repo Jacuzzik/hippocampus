@@ -80,6 +80,7 @@ from core.session_notes import NotesPart
 from core.session_records import RecordsPart
 from core.session_settings import SettingsPart
 from core.session_shared import (
+    DEFAULT_HIVE_DIR,
     DEFAULT_STORAGE,
     DEFAULT_TASKS_FILE,
     KEYCHAIN_MISSING,
@@ -199,6 +200,7 @@ class Session(
         self.breaker_tokens: dict[str, tuple[float, int]] = {}
         # Every agent gets its start-up inbox file when the app starts, whether or not its terminal is open.
         self._write_all_inboxes()
+        self._file_stamps: dict[str, tuple[tuple[str, int, int], ...]] = {}
         threading.Thread(target=self._deliver_loop, daemon=True).start()
         self.indexer: Indexer | None = None
         # Raised when the vault changes on disk, so the graph syncs only when there is something to read.
@@ -235,6 +237,15 @@ class Session(
             "ready": ready,
             "local": local,
             "provider": self.settings.provider,
+        }
+
+    def _watched_files(self) -> dict[str, list[Path]]:
+        """The files behind the Tasks, Memory and Skills tabs; see _announce_file_changes."""
+        agents = Path(os.environ.get("MD_HIVE_DIR", DEFAULT_HIVE_DIR)) / "agents"
+        return {
+            "tasks": [Path(os.environ.get("MD_TASKS_FILE", DEFAULT_TASKS_FILE))],
+            "memory": list(agents.glob("*/memory.md")),
+            "skills": [SKILLS_DIR, *SKILLS_DIR.glob("*"), *SKILLS_DIR.glob("*/SKILL.md")],
         }
 
     def tasks(self) -> dict[str, Any]:
@@ -349,6 +360,7 @@ class Session(
             return {"reply": "", "stopped": False, "limit": paused.limit}
         finally:
             self.ledger.add("assistant", agent.tokens_used, by=agent_name)
+            self.changed("budget")
         return {"reply": reply, "stopped": False}
 
     def confirm(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -457,6 +469,7 @@ class Session(
             self.settings, budget=caps["app"], assistant_budget=caps["assistant"]
         )
         self.note("setting", text="token budget caps changed")
+        self.changed("budget")
         return self.budget()
 
     def set_vault(self, request: dict[str, Any]) -> dict[str, Any]:

@@ -3,6 +3,8 @@
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 import core.__main__ as sidecar
 from core.settings import Settings
 
@@ -50,3 +52,19 @@ def test_saving_deleting_and_colouring_a_note_push_a_notes_event(tmp_path: Path)
     events.clear()
     session.dispatch({"method": "note_save", "path": "a.md", "text": "# A\nmore\n"})
     assert {"event": "changed", "what": "notes"} in events
+
+
+def test_a_task_board_written_by_another_program_pushes_a_tasks_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    board = tmp_path / "tasks.json"
+    monkeypatch.setenv("MD_TASKS_FILE", str(board))
+    events: list[dict[str, Any]] = []
+    session = sidecar.Session(tmp_path / "s", Settings(), emit=events.append)
+    session._announce_file_changes()
+    events.clear()
+    session._announce_file_changes()
+    assert {"event": "changed", "what": "tasks"} not in events
+    board.write_text('{"tasks": []}', encoding="utf-8")
+    session._announce_file_changes()
+    assert {"event": "changed", "what": "tasks"} in events

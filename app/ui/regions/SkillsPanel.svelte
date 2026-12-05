@@ -3,7 +3,7 @@
   import Loading from "../controls/Loading.svelte";
   import WaitTimer from "../controls/WaitTimer.svelte";
   import { onMount } from "svelte";
-  import { every } from "../poll.ts";
+  import { onChanged } from "../changed.ts";
   import { flagOn } from "../flags.svelte.ts";
   import { invoke } from "@tauri-apps/api/core";
 
@@ -83,7 +83,7 @@
   }
   onMount(() => {
     void load();
-    return flagOn("panelRefresh") ? every(load, 5000) : undefined;
+    return flagOn("panelRefresh") ? onChanged("skills", load) : undefined;
   });
 </script>
 

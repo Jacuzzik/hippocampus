@@ -2,6 +2,7 @@
 
 import logging
 import time
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,21 @@ from core.session_shared import (
 
 FLEET_SECONDS = 15
 BREAKER_SENDER = "circuit breaker"
+
+
+Stamp = tuple[tuple[str, int, int], ...]
+
+
+def _stamp(paths: Iterable[Path]) -> Stamp:
+    """Name, change time and size of each path that exists, to tell whether any file changed."""
+    found = []
+    for path in sorted(paths):
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        found.append((str(path), stat.st_mtime_ns, stat.st_size))
+    return tuple(found)
 
 
 class HivePart:
@@ -334,11 +350,21 @@ class HivePart:
             except OSError:
                 logging.exception("Could not write the start-up inbox for %s", agent)
 
+    def _announce_file_changes(self) -> None:
+        """Say `changed` for the task board, memory notes and skills when their files change on disk.
+        Other programs write these files, so a look at their times is the only way to know."""
+        seen = self._file_stamps
+        self._file_stamps = {what: _stamp(paths) for what, paths in self._watched_files().items()}
+        for what, stamp in self._file_stamps.items():
+            if what in seen and seen[what] != stamp:
+                self.changed(what)
+
     def _deliver_loop(self) -> None:
         # Every few seconds: move agent replies into inboxes, then type each waiting message into its running terminal.
         while True:
             time.sleep(self.settings.delivery_seconds)
             try:
+                self._announce_file_changes()
                 self._hubs_present()
                 self._daily_compact()
                 self._write_fleet()
