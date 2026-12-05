@@ -269,4 +269,31 @@
   .body > :global(.brain) {
     place-self: stretch;
   }
+
+  @media (max-width: 600px) {
+    .topbar {
+      height: auto;
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .stats {
+      min-height: var(--layout-tab-header-height);
+      flex-wrap: wrap;
+      align-content: center;
+      overflow-x: visible;
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .stats b,
+    .stats b.wide {
+      min-width: 0;
+    }
+
+    .icons {
+      min-height: var(--size-32);
+      justify-content: flex-end;
+    }
+  }
 </style>

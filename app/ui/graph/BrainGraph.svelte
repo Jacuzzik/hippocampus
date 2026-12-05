@@ -1356,6 +1356,20 @@
     cursor: pointer;
   }
 
+  @media (max-width: 600px) {
+    .brain {
+      --tools-band: calc(var(--layout-tab-header-height) * 3 + var(--space-4));
+    }
+
+    .tools {
+      inset-inline-end: var(--space-2);
+      height: auto;
+      min-height: var(--tools-band);
+      flex-wrap: wrap;
+      align-content: center;
+    }
+  }
+
   .notice {
     position: absolute;
     inset: 0;

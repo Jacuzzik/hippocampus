@@ -710,6 +710,26 @@
     grid-area: top;
   }
 
+  @media (max-width: 900px) {
+    .shell.dash,
+    .shell.dash.terminal-only {
+      grid-template-columns: var(--layout-ribbon-width) minmax(0, 1fr);
+      grid-template-areas:
+        "rail top"
+        "rail board";
+    }
+
+    .shell.dash > .agent-rail {
+      display: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .shell {
+      --layout-status-bar-height: 200px;
+    }
+  }
+
   .agent-rail {
     grid-area: agents;
     min-height: 0;
