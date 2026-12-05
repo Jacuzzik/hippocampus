@@ -21,9 +21,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     # A hung Windows runner ignores the step limit below and runs to GitHub's 6 hours.
     timeout-minutes: 25
-    # Windows is non-blocking until issue #3 is fixed: the full pytest run exits 1 with no output on
-    # windows-latest only, and its cause is not yet found. Each test file passes alone.
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     env:
       # Use uv's own Python, never the runner's /usr/bin/python3.12 and its system SQLite.
       UV_PYTHON_PREFERENCE: only-managed
@@ -60,7 +57,7 @@ jobs:
           tail -n 800 pytest.log
           exit $status
 
-      # Temporary (issue #3): keep the Windows pytest log even when the step fails or times out.
+      # Keep the Windows pytest log even when the step fails or times out.
       - name: Keep the pytest log
         if: always() && matrix.os == 'windows-latest'
         uses: actions/upload-artifact@v7
