@@ -35,17 +35,19 @@ Left open in H2: git submodules' own configs are not checked.
 
 ## Medium
 
-| # | Finding | Where | Suggested fix |
-|---|---|---|---|
-| M1 | Wrong-password limit on share links can be beaten by many calls at once: the count is read without a lock. | `supabase/migrations/20261118_account_features.sql:81` | `select * into hit ... for update`, in a new migration. |
-| M2 | Anyone holding a share link can lock it for good with 10 wrong passwords. | same file, line 83 | Lock for a time (store `locked_until`) instead of for good. |
-| M3 | Teams: no way to remove a member or change the join code, and joining has no rate limit. A leaked code gives lasting access. | `supabase/migrations/20261124_teams.sql:9,66` | Add owner-only `remove_member` and `rotate_join_code` functions; rate limit `join_team`. |
-| M4 | Teams: any member can overwrite or delete any shared item, including agent definitions that others then load. | same file, line 47 | Delete only by author or owner; show who changed an item before it is loaded. |
-| M5 | The sandbox hides only five private folders. `~/.local/share/keyrings`, `~/.netrc`, `~/.git-credentials`, `~/.docker`, `~/.kube`, `~/.config/gcloud` and browser profiles are readable, and the network is open. | `core/sandbox.py:24` | Add them (files need `--ro-bind /dev/null`). |
-| M6 | A folder rule keys on the first word only. Approving one `bash`, `sh`, `env`, `python`, `npx` or `find` command allows any later one. | `core/approvals.py:94` | Do not offer "for this folder" for interpreters, or match the first two words. |
-| M7 | Share encryption cost is low for a file that can be guessed offline (scrypt n=2^14, password from 8 characters). Without a password the link alone reads the note. | `core/share.py:27,34` | Raise n to 2^17 with a new file header; say plainly in the dialog that a link without a password is open to anyone holding it. |
-| M8 | The window can call every backend method, and some "approvals" are only a flag the window sends. A script injected into the window would have full control. Today the content security policy blocks outside scripts and notes are never rendered as HTML. | `app/src-tauri/src/sidecar.rs:506`, `core/__main__.py:538` | Keep the policy strict; never add `{@html}`; move confirmation of installs to a native dialog. |
-| M9 | Default tool servers are downloaded and run by `npx` and `uvx`. Top versions are pinned, their dependencies are not. | `core/mcp_config.py:99` | Ship them locked, or ask before the first run. |
+| # | Finding | Where | Suggested fix | Status |
+|---|---|---|---|---|
+| M1 | Wrong-password limit on share links can be beaten by many calls at once: the count is read without a lock. | `supabase/migrations/20261118_account_features.sql:81` | `select * into hit ... for update`, in a new migration. | **Fixed in `3a619cc`.** `open_share` reads the row `for update`. In the new migration, not yet applied. |
+| M2 | Anyone holding a share link can lock it for good with 10 wrong passwords. | same file, line 83 | Lock for a time (store `locked_until`) instead of for good. | **Fixed in `3a619cc`.** 10 wrong passwords lock the link for 15 minutes (`locked_until`). In the new migration, not yet applied. |
+| M3 | Teams: no way to remove a member or change the join code, and joining has no rate limit. A leaked code gives lasting access. | `supabase/migrations/20261124_teams.sql:9,66` | Add owner-only `remove_member` and `rotate_join_code` functions; rate limit `join_team`. | **Fixed in `3a619cc`.** Owner-only `remove_member` and `rotate_join_code` with buttons in Settings, Teams; 10 join tries an hour for each account. Not yet applied. |
+| M4 | Teams: any member can overwrite or delete any shared item, including agent definitions that others then load. | same file, line 47 | Delete only by author or owner; show who changed an item before it is loaded. | **Fixed in `3a619cc`.** Delete only by the item's creator or the team owner; the database stamps who changed it and the Teams screen shows it. Any member can still overwrite. Not yet applied. |
+| M5 | The sandbox hides only five private folders. `~/.local/share/keyrings`, `~/.netrc`, `~/.git-credentials`, `~/.docker`, `~/.kube`, `~/.config/gcloud` and browser profiles are readable, and the network is open. | `core/sandbox.py:24` | Add them (files need `--ro-bind /dev/null`). | **Fixed in `3a619cc`.** The listed folders, common browser profiles, `.netrc` and the git credential files are hidden. |
+| M6 | A folder rule keys on the first word only. Approving one `bash`, `sh`, `env`, `python`, `npx` or `find` command allows any later one. | `core/approvals.py:94` | Do not offer "for this folder" for interpreters, or match the first two words. | **Fixed in `3a619cc`.** No folder approval for interpreters, shells or commands that start with `VAR=`; older saved rules no longer cover them. |
+| M7 | Share encryption cost is low for a file that can be guessed offline (scrypt n=2^14, password from 8 characters). Without a password the link alone reads the note. | `core/share.py:27,34` | Raise n to 2^17 with a new file header; say plainly in the dialog that a link without a password is open to anyone holding it. | **Fixed in `3a619cc`.** New files use n=2^17 (`HNOTE2`), old ones still open; the share dialog says an unprotected link is open to anyone who has it. |
+| M8 | The window can call every backend method, and some "approvals" are only a flag the window sends. A script injected into the window would have full control. Today the content security policy blocks outside scripts and notes are never rendered as HTML. | `app/src-tauri/src/sidecar.rs:506`, `core/__main__.py:538` | Keep the policy strict; never add `{@html}`; move confirmation of installs to a native dialog. | Open by decision. A test in `3a619cc` fails if `{@html}` appears in `app/ui`. |
+| M9 | Default tool servers are downloaded and run by `npx` and `uvx`. Top versions are pinned, their dependencies are not. | `core/mcp_config.py:99` | Ship them locked, or ask before the first run. | **Fixed in `3a619cc`.** `npx --before` and `uvx --exclude-newer` fix dependencies to what existed on 2026-10-14. A date lock, not a hash lock. |
+
+Each fix has a test in `tests/core/test_security_medium.py`. The migration `supabase/migrations/20261205_security_fixes.sql` was run twice and exercised on PGlite (Postgres built for WebAssembly), **not** on the live project: until it is applied, M1 to M4 are open there, and the new Remove and New code buttons fail.
 
 ## Low
 
@@ -78,6 +80,7 @@ Left open in H2: git submodules' own configs are not checked.
 ## Before an account release
 
 - [ ] A second person reviews this and the account threat model (token theft, phishing, sync uploading private data).
-- [ ] H5 to H7 and M1 to M4 decided.
+- [ ] H5 to H7 decided.
+- [ ] `20261205_security_fixes.sql` applied (M1 to M4, fixed in `3a619cc`).
 - [ ] Tests: expired token, offline start, sign-out wipes the token, sync upload contains no note text and no key.
-- [ ] Rate limits confirmed at the provider; the three migrations run on a staging project.
+- [ ] Rate limits confirmed at the provider; the four migrations run on a staging project.
