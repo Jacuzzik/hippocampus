@@ -26,6 +26,16 @@ class TeamsPart:
             service = self._teams()
             items = service.items(team)
             view["members"] = service.members(team)
+            emails = {m["id"]: m["email"] for m in view["members"]}
+            # Who last changed each item, shown before anything is loaded onto this computer.
+            view["changes"] = [
+                {
+                    "item": i["name"] or i["kind"],
+                    "by": emails.get(i.get("updated_by", ""), "someone no longer in the team"),
+                    "at": i.get("updated_at", ""),
+                }
+                for i in items
+            ]
             view["shared"] = {
                 "agents": _names(items, "agents"),
                 "tasks": _titles(items),
@@ -46,6 +56,16 @@ class TeamsPart:
     def team_leave(self, request: dict[str, Any]) -> dict[str, Any]:
         self._teams().leave(request.get("team"))
         return self.teams_state({})
+
+    def team_remove_member(self, request: dict[str, Any]) -> dict[str, Any]:
+        self._teams().remove_member(request.get("team"), request.get("member"))
+        self.note("setting", text="removed a team member")
+        return self.teams_state({"team": request.get("team")})
+
+    def team_rotate_code(self, request: dict[str, Any]) -> dict[str, Any]:
+        self._teams().rotate_code(request.get("team"))
+        self.note("setting", text="changed the team code")
+        return self.teams_state({"team": request.get("team")})
 
     def team_save(self, request: dict[str, Any]) -> dict[str, Any]:
         """Upload this computer's agents, task titles and Team-folder notes to the team."""

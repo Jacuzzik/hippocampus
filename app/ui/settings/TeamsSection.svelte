@@ -10,7 +10,8 @@
     signed_in: boolean;
     configured: boolean;
     teams: Team[];
-    members?: { email: string; role: string }[];
+    members?: { id: string; email: string; role: string }[];
+    changes?: { item: string; by: string; at: string }[];
     shared?: { agents: string[]; tasks: string[]; notes: string[] };
   };
   let view = $state<State | null>(null);
@@ -110,6 +111,25 @@
       <h4>{current.name}</h4>
       {#if current.code}
         <p>Give this code to a teammate: <code>{current.code}</code></p>
+        <div class="row">
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onclick={() => void act(() => change("team_rotate_code", { team }))}
+            >New code</Button
+          >
+        </div>
+      {/if}
+      {#if view.changes?.length}
+        <ul aria-label="Last changes">
+          {#each view.changes as c, i (i)}
+            <li class="muted">
+              {c.item}: changed by {c.by}{c.at
+                ? `, ${new Date(c.at).toLocaleString()}`
+                : ""}
+            </li>
+          {/each}
+        </ul>
       {/if}
       <div class="row">
         <Button
@@ -150,6 +170,23 @@
         <p class="muted">
           Members: {view.members.map((m) => m.email).join(", ")}
         </p>
+        {#if current.role === "owner"}
+          <ul aria-label="Remove members">
+            {#each view.members.filter((m) => m.role !== "owner") as m (m.id)}
+              <li class="row">
+                <span>{m.email}</span>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onclick={() =>
+                    void act(() =>
+                      change("team_remove_member", { team, member: m.id }),
+                    )}>Remove</Button
+                >
+              </li>
+            {/each}
+          </ul>
+        {/if}
       {/if}
       {#if view.shared}
         <p>

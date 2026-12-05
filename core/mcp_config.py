@@ -96,14 +96,19 @@ def remove(folder: Path, name: object) -> list[dict[str, str]]:
 # The tool servers every agent gets, as Munder Difflin gives its agents: thinking steps, the time, web
 # pages, current library docs, files and git. Pinned to the versions Munder Difflin runs. The file and
 # git servers are rooted at the agent's own folder; git only when that folder is a repository.
+# The server versions alone do not fix what they depend on, so npx and uvx are also told to take no package
+# published after this day (just after the pinned versions). Move it only together with the versions.
+LOCK_DAY = "2026-10-14"
+NPX = [f"--before={LOCK_DAY}", "-y"]
+UVX = ["--exclude-newer", f"{LOCK_DAY}T00:00:00Z"]
 DEFAULT_SERVERS: dict[str, dict[str, Any]] = {
     "sequential-thinking": {
         "command": "npx",
-        "args": ["-y", "@modelcontextprotocol/server-sequential-thinking@1.0.0"],
+        "args": [*NPX, "@modelcontextprotocol/server-sequential-thinking@1.0.0"],
     },
-    "time": {"command": "uvx", "args": ["mcp-server-time@2026.10.10"]},
-    "fetch": {"command": "uvx", "args": ["mcp-server-fetch@2026.10.10"]},
-    "context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp@4.4.1"]},
+    "time": {"command": "uvx", "args": [*UVX, "mcp-server-time@2026.10.10"]},
+    "fetch": {"command": "uvx", "args": [*UVX, "mcp-server-fetch@2026.10.10"]},
+    "context7": {"command": "npx", "args": [*NPX, "@upstash/context7-mcp@4.4.1"]},
 }
 
 
@@ -113,11 +118,11 @@ def default_servers(folder: str | None) -> dict[str, dict[str, Any]]:
     if folder and Path(folder).is_dir():
         found["filesystem"] = {
             "command": "npx",
-            "args": ["-y", "@modelcontextprotocol/server-filesystem@1.0.0", folder],
+            "args": [*NPX, "@modelcontextprotocol/server-filesystem@1.0.0", folder],
         }
         if (Path(folder) / ".git").exists():
             found["git"] = {
                 "command": "uvx",
-                "args": ["mcp-server-git@2026.10.10", "--repository", folder],
+                "args": [*UVX, "mcp-server-git@2026.10.10", "--repository", folder],
             }
     return found

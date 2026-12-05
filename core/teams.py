@@ -2,7 +2,8 @@
 
 Built on the account service (Supabase) the app already uses for sync. It runs only when a person presses a
 button: Save to team uploads, Get from team downloads. Keys, settings and the rest of the vault never leave this
-computer. The tables and rules are in supabase/migrations/20261124_teams.sql, which the project owner applies once;
+computer. The tables and rules are in supabase/migrations/20261124_teams.sql and 20261205_security_fixes.sql, which the project
+owner applies once;
 until then every call says the team service is not set up yet.
 
   agents  the shared agents' names, models and goals (never a folder on this computer or a command)
@@ -88,7 +89,19 @@ class Teams:
         if not CODE.match(text):
             raise ValueError("A team code is 12 letters and digits. Ask the team's owner for it.")
         rows = self._do("/rest/v1/rpc/join_team", {"p_code": text})
-        return rows[0] if isinstance(rows, list) and rows else {}
+        # No rows means no such code: the service counts the try, so it cannot answer with an error.
+        if not (isinstance(rows, list) and rows):
+            raise ValueError("No team has that code.")
+        return rows[0]
+
+    def remove_member(self, team: object, user: object) -> None:
+        text = str(user or "")
+        if not UUID.match(text):
+            raise ValueError("That is not a member id.")
+        self._do("/rest/v1/rpc/remove_member", {"p_team": _team_id(team), "p_user": text})
+
+    def rotate_code(self, team: object) -> None:
+        self._do("/rest/v1/rpc/rotate_join_code", {"p_team": _team_id(team)})
 
     def leave(self, team: object) -> None:
         self._do("/rest/v1/rpc/leave_team", {"p_team": _team_id(team)})
@@ -96,10 +109,13 @@ class Teams:
     def members(self, team: object) -> list[dict[str, str]]:
         tid = _team_id(team)
         rows = self._do(
-            f"/rest/v1/team_members?team_id=eq.{tid}&select=email,role&order=joined_at",
+            f"/rest/v1/team_members?team_id=eq.{tid}&select=user_id,email,role&order=joined_at",
             method="GET",
         )
-        return [{"email": r.get("email", ""), "role": r.get("role", "")} for r in rows or []]
+        return [
+            {"id": r.get("user_id", ""), "email": r.get("email", ""), "role": r.get("role", "")}
+            for r in rows or []
+        ]
 
     def put(self, team: object, kind: str, name: str, body: str) -> None:
         tid = _team_id(team)
@@ -112,7 +128,7 @@ class Teams:
     def items(self, team: object) -> list[dict[str, str]]:
         tid = _team_id(team)
         rows = self._do(
-            f"/rest/v1/team_items?team_id=eq.{tid}&select=kind,name,body,updated_at&order=updated_at.desc",
+            f"/rest/v1/team_items?team_id=eq.{tid}&select=kind,name,body,updated_at,updated_by&order=updated_at.desc",
             method="GET",
         )
         return [dict(r) for r in rows or []]

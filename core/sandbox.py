@@ -21,7 +21,32 @@ from pathlib import Path
 RUNTIME_ROOT = Path("/run/user")
 
 # Folders under the home folder that hold keys. Inside the sandbox each one is empty.
-PRIVATE = (".ssh", ".gnupg", ".aws", ".config/gh", ".password-store")
+PRIVATE = (
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".config/gh",
+    ".password-store",
+    ".local/share/keyrings",
+    ".docker",
+    ".kube",
+    ".config/gcloud",
+    # Browser profiles: saved passwords and signed-in cookies.
+    ".mozilla",
+    ".librewolf",
+    ".zen",
+    ".config/google-chrome",
+    ".config/chromium",
+    ".config/BraveSoftware",
+    ".config/microsoft-edge",
+    ".config/vivaldi",
+    ".config/opera",
+    ".var/app",
+    "snap/firefox",
+    "snap/chromium",
+)
+# Files under the home folder that hold passwords or tokens. Inside the sandbox each one cannot be read.
+PRIVATE_FILES = (".netrc", ".git-credentials", ".config/git/credentials")
 # The installed app, its launcher and its data, under the home folder. Inside the sandbox each one is
 # read-only (D.09): an agent can never change or delete Hippocampus itself. The vault and an agent's own
 # folder inside the data folder stay writable, because a deeper rule wins.
@@ -101,6 +126,10 @@ def wrap(
         path = home / name
         if path.is_dir():
             args += ["--tmpfs", str(path)]
+    for name in PRIVATE_FILES:
+        path = home / name
+        if path.is_file():
+            args += ["--ro-bind", "/dev/null", str(path.resolve())]
     runtime = RUNTIME_ROOT / str(os.getuid()) if hasattr(os, "getuid") else None
     if runtime is not None and runtime.is_dir():
         args += ["--tmpfs", str(runtime)]

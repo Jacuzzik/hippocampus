@@ -28,10 +28,12 @@ MIN_PASSWORD = 8
 DEFAULT_EXPIRY = "1h"
 EXPIRIES = {"1h": 60 * 60, "1d": 24 * 60 * 60, "7d": 7 * 24 * 60 * 60}
 MINUTES = {"1h": 60, "1d": 24 * 60, "7d": 7 * 24 * 60}  # the older `minutes` field, still accepted
-MAGIC = b"HNOTE1\n"  # starts every encrypted note; plain notes are sent as they are
+MAGIC = b"HNOTE2\n"  # starts every encrypted note; plain notes are sent as they are
+OLD_MAGIC = b"HNOTE1\n"  # notes encrypted by earlier versions, with a lower cost; still read
 SALT_BYTES = 16
 NONCE_BYTES = 12
-SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+# scrypt cost for each file header. n=2^17 needs 128 MiB, over OpenSSL's default limit, hence maxmem.
+SCRYPT_N = {MAGIC: 2**17, OLD_MAGIC: 2**14}
 SWEEP_EVERY = (
     60 * 60
 )  # seconds between sweeps of expired links (the delivery loop runs one on start, then hourly)
@@ -81,8 +83,10 @@ def check_password(password: str | None) -> str | None:
     return password
 
 
-def _key(password: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(password.encode(), salt=salt, dklen=32, **SCRYPT)
+def _key(password: str, salt: bytes, magic: bytes = MAGIC) -> bytes:
+    return hashlib.scrypt(
+        password.encode(), salt=salt, n=SCRYPT_N[magic], r=8, p=1, maxmem=256 * 1024**2, dklen=32
+    )
 
 
 def seal(text: str, password: str | None) -> tuple[bytes, bool]:
@@ -96,7 +100,8 @@ def seal(text: str, password: str | None) -> tuple[bytes, bool]:
 
 def open_sealed(blob: bytes, password: str) -> str:
     """Read an encrypted note back. Raises ValueError for a wrong password or a damaged file."""
-    if not blob.startswith(MAGIC):
+    magic = blob[: len(MAGIC)]
+    if magic not in SCRYPT_N:
         raise ValueError("this note is not encrypted")
     body = blob[len(MAGIC) :]
     salt, nonce, box = (
@@ -105,7 +110,7 @@ def open_sealed(blob: bytes, password: str) -> str:
         body[SALT_BYTES + NONCE_BYTES :],
     )
     try:
-        return AESGCM(_key(password, salt)).decrypt(nonce, box, MAGIC).decode("utf-8")
+        return AESGCM(_key(password, salt, magic)).decrypt(nonce, box, magic).decode("utf-8")
     except InvalidTag as error:
         raise ValueError("the password is wrong or the note is damaged") from error
 

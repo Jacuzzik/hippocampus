@@ -55,6 +55,11 @@
   {#if link}
     <p>Link ready. It ends after {link.lasts}.</p>
     <input readonly aria-label="Share link" value={link.url} />
+    {#if !link.needs_password}
+      <p class="muted">
+        This link has no password: anyone who has it can read the note.
+      </p>
+    {/if}
     {#if link.needs_password}
       <p class="muted">Send the password separately.</p>
       <p class="muted">
@@ -76,6 +81,11 @@
         bind:value={password}
       /></label
     >
+    {#if !password}
+      <p class="muted">
+        Without a password, anyone who has the link can read the note.
+      </p>
+    {/if}
     {#if password}
       <p class="muted">
         A link with a password cannot be opened yet: the page that asks for the

@@ -288,6 +288,10 @@ METHODS: dict[str, Method] = {
     "team_create": _m("Make a team.", ("name", "the team's name")),
     "team_join": _m("Join a team with its code.", ("code", "the team code")),
     "team_leave": _m("Leave a team.", ("team", "a team id")),
+    "team_remove_member": _m(
+        "Remove a member from a team you own.", ("team", "a team id"), ("member", "a member's id")
+    ),
+    "team_rotate_code": _m("Give a team you own a new join code.", ("team", "a team id")),
     "team_save": _m(
         "Upload the agents, task titles and Team-folder notes to a team.", ("team", "a team id")
     ),

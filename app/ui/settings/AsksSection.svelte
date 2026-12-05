@@ -185,12 +185,16 @@
             <Button variant="primary" onclick={() => decideAgent(row, "once")}
               >Approve once</Button
             >
-            <Button onclick={() => decideAgent(row, "folder")}
-              >Approve for this folder</Button
-            >
+            {#if row.rule}
+              <Button onclick={() => decideAgent(row, "folder")}
+                >Approve for this folder</Button
+              >
+            {/if}
             <Button onclick={() => decideAgent(row, "deny")}>Deny</Button>
           </div>
-          <p class="muted">For this folder: {row.rule}.</p>
+          {#if row.rule}
+            <p class="muted">For this folder: {row.rule}.</p>
+          {/if}
         </li>
       {/each}
     </ul>

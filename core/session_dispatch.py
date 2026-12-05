@@ -245,6 +245,8 @@ class DispatchPart:
             "team_create": self.team_create,
             "team_join": self.team_join,
             "team_leave": self.team_leave,
+            "team_remove_member": self.team_remove_member,
+            "team_rotate_code": self.team_rotate_code,
             "team_save": self.team_save,
             "team_get": self.team_get,
             "slack_connect": self.slack_retired,

@@ -11,6 +11,7 @@ deny. Everything is plain files under the storage folder; nothing listens on a p
 
 import difflib
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -24,6 +25,10 @@ DECISIONS = ("once", "folder", "deny")
 WAIT_SECONDS = 600
 DIFF_MAX = 20_000
 COMMAND_MAX = 4_000
+# Programs that run whatever they are given: allowing one by its name would allow any command.
+INTERPRETERS = re.compile(
+    r"(?:ba|z|da|k|fi)?sh|env|python[\d.]*|node|npx|uvx|find|xargs|perl|ruby|bun|bunx|deno|nohup|nice|timeout"
+)
 
 
 def _dirs(base: Path) -> tuple[Path, Path]:
@@ -84,6 +89,17 @@ def describe(tool: str, spec: dict[str, Any]) -> dict[str, str]:
     return {"command": "", "file": name, "diff": diff[:DIFF_MAX] or "(no visible change)"}
 
 
+def folder_allowed(tool: str, command: str) -> bool:
+    """Whether "approve for this folder" may be offered. Never for an interpreter or a shell, nor for a command
+    that starts by setting a variable (the program that runs is then not the first word)."""
+    if tool != "Bash":
+        return True
+    words = command.split()
+    if not words or "=" in words[0]:
+        return False
+    return not INTERPRETERS.fullmatch(words[0].rsplit("/", 1)[-1].strip("\"'\\"))
+
+
 def rule_label(rule: dict[str, str]) -> str:
     if rule["tool"] == "Bash":
         word = rule.get("prefix") or "any command"
@@ -110,7 +126,8 @@ def matches(rule: dict[str, str], tool: str, cwd: str, command: str) -> bool:
         # A command chain, redirect or substitution is never covered by a first-word rule.
         if any(mark in command for mark in (";", "&", "|", "`", "$(", ">", "<(", "\n", "\r")):
             return False
-        return bool(words) and words[0] == rule.get("prefix")
+        # Checked here too, so a rule saved by an earlier version no longer covers an interpreter.
+        return folder_allowed(tool, command) and words[0] == rule.get("prefix")
     return True
 
 
@@ -163,7 +180,8 @@ def waiting(base: Path) -> list[dict[str, Any]]:
         if time.time() - float(row.get("ts", 0)) > WAIT_SECONDS + 30:
             path.unlink(missing_ok=True)
             continue
-        row["rule"] = rule_label(rule_for(row))
+        allowed = folder_allowed(str(row.get("tool", "")), str(row.get("command", "")))
+        row["rule"] = rule_label(rule_for(row)) if allowed else ""
         rows.append(row)
     return sorted(rows, key=lambda r: r.get("ts", 0))
 
@@ -175,6 +193,8 @@ def answer(base: Path, rid: object, decision: object) -> dict[str, Any]:
     if found is None:
         raise ValueError("That request is no longer waiting.")
     if decision == "folder":
+        if not found["rule"]:
+            raise ValueError("This command can only be approved once.")
         rule = rule_for(found)
         rows = rules(base)
         if rule not in rows:
