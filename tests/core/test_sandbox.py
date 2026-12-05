@@ -41,7 +41,7 @@ def run(
         home=world["home"],
         readonly=[world["hive"]],
         # Listed in an awkward order on purpose: the result must not depend on it.
-        writable=[*(extra_writable or []), world["index"], world["outbox"]],
+        writable=[*(extra_writable or []), world["folder"], world["index"], world["outbox"]],
         cwd=world["folder"],
     )
     return subprocess.run(argv, capture_output=True, text=True, timeout=30, check=False)
