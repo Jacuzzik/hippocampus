@@ -477,6 +477,7 @@ export async function mockSidecar(
           on: false,
           team: "",
           botName: "",
+          allowed: [] as string[],
         },
         sharedNotes: [
           {
@@ -1449,11 +1450,14 @@ export async function mockSidecar(
               branches: ["main", "feature"],
             };
           case "slack_status":
+          case "slack_allowlist_set":
           case "slack_set_tokens":
           case "slack_test":
           case "slack_enable":
           case "slack_disable": {
             const s = extras.slack;
+            if (args.method === "slack_allowlist_set")
+              s.allowed = [...((args.params?.user_ids as string[]) ?? [])];
             if (args.method === "slack_set_tokens") {
               const p = args.params ?? {};
               if ("app_token" in p) s.app = Boolean(p.app_token);
@@ -1485,6 +1489,7 @@ export async function mockSidecar(
               error: "",
               forwarded: 3,
               answered: 2,
+              allowed_user_ids: [...s.allowed],
             };
           }
           case "share_list":
