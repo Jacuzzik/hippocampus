@@ -152,17 +152,20 @@
           rows="3"
           autocomplete="off"
           placeholder="U012ABCDEF, W012ABCDEF"
-          bind:value={allowedUsers}
-        ></textarea>
+          bind:value={allowedUsers}></textarea>
       </label>
       <p class="muted">
-        Only these people can send requests to agents. Find an ID in a Slack profile’s
-        menu. No IDs means all incoming requests are refused.
+        Only these people can send requests to agents. Find an ID in a Slack
+        profile’s menu. No IDs means all incoming requests are refused.
       </p>
       {#if status.allowed_user_ids.length === 0}
-        <p class="muted">No allowed users are set; all incoming Slack requests are refused.</p>
+        <p class="muted">
+          No allowed users are set; all incoming Slack requests are refused.
+        </p>
       {/if}
-      <Button type="submit" variant="primary" disabled={busy}>Save allowed IDs</Button>
+      <Button type="submit" variant="primary" disabled={busy}
+        >Save allowed IDs</Button
+      >
     </form>
     <div class="row">
       <Toggle

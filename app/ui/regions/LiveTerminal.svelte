@@ -191,7 +191,11 @@
     });
     // A hidden panel can unmount while Tauri is registering the listener. Do not attach
     // a resize observer to a terminal screen that its cleanup has already disposed.
-    if (term !== opened || !(screen instanceof HTMLElement) || !screen.isConnected) {
+    if (
+      term !== opened ||
+      !(screen instanceof HTMLElement) ||
+      !screen.isConnected
+    ) {
       stopListening();
       return;
     }
